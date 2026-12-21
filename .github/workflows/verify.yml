@@ -29,3 +29,47 @@ jobs:
       - run: python -B -m unittest discover -s collector
       - run: python -B -m unittest discover -s ops
       - run: node ops/verify-backup.mjs
+  python-minimum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - run: "python -m pip install --only-binary=:all: -r collector/requirements-lock.txt"
+      - run: python -B -m unittest discover -s collector
+      - run: python -B -m unittest discover -s ops
+  container-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: opensoc-ci
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - run: "python -m pip install --only-binary=:all: -r collector/requirements-lock.txt"
+      - name: Prepare disposable credentials and a synthetic fixture
+        run: |
+          mkdir -m 700 .sites-runtime
+          openssl rand -hex 32 > .sites-runtime/lab-password
+          echo '{"message":"synthetic maintenance","host":"demo.invalid"}' > .sites-runtime/sample.jsonl
+          docker compose --profile tools config --quiet
+      - run: docker compose --profile tools build dashboard collector
+      - name: Check collector with networking disabled
+        run: docker compose --profile tools run --rm -T -v "$PWD/.sites-runtime/sample.jsonl:/review/input.jsonl:ro" collector
+      - run: docker compose up -d --no-build dashboard
+      - name: Verify sign-in, real loopback forwarding, replay, restart and recovery
+        run: python -B ops/check-compose.py
+      - name: Check dashboard startup diagnostics
+        if: failure()
+        run: docker compose logs --tail 40 dashboard
+      - name: Stop disposable containers
+        if: always()
+        run: docker compose --profile tools down --volumes
