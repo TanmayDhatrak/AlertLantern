@@ -4,6 +4,12 @@
 
 [**Open the interactive demo ↗**](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/TanmayDhatrak/opensoc-ai-community/issues/new/choose) · [Apache 2.0](LICENSE)
 
+## Why we built it
+
+Security events often arrive as isolated rows. A failed login, a later success and a suspicious process may tell one story or three unrelated ones. OpenSOC-AI lets analysts trace the sequence, question the evidence and record a decision in one place.
+
+[What the project solves and what we built](docs/PROJECT.md) · [Release history](CHANGELOG.md) · [Roadmap](ROADMAP.md)
+
 ## Try your first investigation
 
 The [browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) loads **44 synthetic events, 10 alerts and 4 hosts**. No sign-in or installation is required. Each tab uses its own in-memory SQLite database. Reload to reset your work. Use synthetic examples only.

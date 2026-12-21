@@ -1,5 +1,11 @@
 # Changelog
 
+## Community launch
+
+- Published the original dashboard and detection engine with a browser-only sample database and a persistent loopback lab.
+- Added a contributor guide, issue forms, review checklist and automated verification for the app, browser bundle, collector and recovery tools.
+- Expanded the queue and restore checks to cover interrupted writes, duplicate records and failed restores.
+
 ## 2.2.0 · December 2026
 - Tested four network flow strategies across nine held-out attack families. The deployed classifier remains advisory.
 - Verified recovery and queue replay after an excessive retry delay. Fixed snapshot lookup when the upload finishes after midnight UTC.
