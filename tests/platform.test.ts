@@ -1,6 +1,7 @@
 import test from 'node:test';
 import './detection.test';
 import './behavior.test';
+import './chains.test';
 import './evaluation.test';
 import './flow.test';
 import './investigator.test';
