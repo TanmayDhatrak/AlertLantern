@@ -121,7 +121,7 @@ async function change(request:Request,s:Session,path:string){
     return json({token,warning:'Copy now. This token is shown only once and can only ingest events.'},201);
   }
   if(path==='benchmarks'){
-    const result=evaluate(b.fixtures===undefined?smokeFixtures:b.fixtures);
+    const result=evaluate(b.fixtures===undefined?smokeFixtures:b.fixtures,{pipeline:b.pipeline,disable:b.disable});
     const dataset=b.fixtures===undefined?'Authored functional smoke suite':redactString(requireValue(b.dataset||'User-supplied evaluation dataset'));
     await write(s,'benchmark.completed',result.total+' cases evaluated',[
       sql('INSERT INTO benchmarks (id,owner,timestamp,dataset,result) VALUES (?,?,?,?,?)',id(),owner,now(),dataset,JSON.stringify(result))

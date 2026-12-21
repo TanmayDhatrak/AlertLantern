@@ -38,7 +38,7 @@ Lists support `q` (first 300 characters), `severity`, `page` (1–100,000) and `
 - `PATCH /alerts/{id}` accepts `status` of `open`, `investigating`, `resolved` or `false_positive`.
 - `POST /cases` requires `title`. Optional fields are `description`, `severity`, `sample` and `alert_id`. A linked alert determines the scope. Each alert may belong to one case.
 - `PATCH /cases/{id}` accepts one or more changes. Set `status` to `open`, `investigating`, `contained` or `closed`. Add a `note` or `task`, send `{"task_id":"…","done":true}`, or link an unassigned `alert_id` of the same scope. Cases hold up to 100 tasks and 100 notes subject to a size limit. Linking moves the alert to investigating. Containment records a decision only.
-- `POST /benchmarks` with `{}` runs authored checks. Supply `dataset` and 1–500 labeled `fixtures` for custom tests. Results include confusion counts, precision, recall, F1, accuracy, false positives per 10,000 benign events, engine p95 and outcomes. See [evaluation examples](EVALUATION.md).
+- `POST /benchmarks` with `{}` runs authored checks. Supply `dataset` and 1–500 labeled `fixtures` for custom tests. Results include confusion counts, precision, recall, F1, accuracy, false positives per 10,000 benign events, engine p95 and outcomes. Optional `pipeline` (`window` by default, or `full`) and `disable` (component names for ablation) apply to that run only. See [evaluation examples](EVALUATION.md#full-pipeline-replay-ablation-and-offline-runs).
 
 ## Owner operations
 

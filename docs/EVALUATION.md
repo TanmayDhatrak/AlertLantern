@@ -37,6 +37,28 @@ Send an authenticated `POST /api/benchmarks` request with a dataset name and 1â€
 - Undefined rates return `null`. The dashboard expects a numeric classification F1, so when every event is correctly predicted negative the response carries `f1: 0` and `f1Defined: false`. Report it as undefined. An undefined technique F1 remains `null`.
 - `p95EngineMs` measures the nearest-rank 95th percentile of the per-event analysis times. It excludes input parsing, normalization, sorting, persistence, authentication, network and rendering. The response retains detection titles, scores, labels and technique IDs. It omits raw events and indicator notes.
 
+## Full-pipeline replay, ablation and offline runs
+
+These options support the [evaluation plan](EVALUATION-PLAN.md). They measure the engine only and do not by themselves establish any target.
+
+- `pipeline: "full"` gives each sequence its own 30-day behaviour history and 72-hour prior alerts, as intake does, so baselines and multi-stage chains are measured. The default `window` keeps the original ten-minute replay.
+- A fixture with `warmup: true` and a `sequence` builds history but is never scored. `label` is optional on warm-up rows only.
+- `disable` lists components to switch off: `rules`, `sensor`, `ml` (text baseline), `flow`, `correlation`, `anomaly`, `intelligence`, `behavior` and `chain`. Evidence is removed where it is produced, so dependent engines see the reduced evidence. Intake never uses this option.
+- Optional per-fixture fields: `cluster` (the resampling unit, defaulting to the sequence), `family` and `incident`.
+- Every result adds:
+  - Wilson intervals;
+  - precision recomputed at 0.1%, 1% and 5% prevalence;
+  - per-family counts, with rates only for families with at least 30 rows;
+  - incident linking: chain-link precision and the share of qualifying multi-stage incidents whose last stage carries chain evidence;
+  - the pipeline and disabled components.
+- Each row lists the components that produced evidence.
+
+`scripts/evaluate-offline.mjs` scores a local JSON Lines file of up to 200,000 fixtures with full replay. It adds a seeded cluster bootstrap of 2,000 resamples by default. With `--ablate` it also runs every component off in turn, then rules only. It refuses input or output paths inside the repository and never overwrites results. It writes `results.json` (aggregates only, unless `--rows` is given) and `manifest.json`: input SHA-256, commit, rule and model digests, options, environment, and blank review fields for the label method, reviewers, partition rule and licence. It makes no network requests. Error messages name line numbers, not content.
+
+```powershell
+node scripts/evaluate-offline.mjs "$HOME\evaluation\fixtures.jsonl" --out "$HOME\evaluation\run-1" --dataset "Name" --ablate
+```
+
 ## Text model card
 The text model in `data/baseline-model.json` uses multinomial Naive Bayes over lowercase word tokens with Laplace smoothing. Training uses 20 authored benign and 20 authored suspicious sentences. This text classifier has no independent validation, and its scores are uncalibrated. It targets English text and can miss obfuscated, novel, context-dependent, multilingual or sparse events. Benign administrative tooling can trigger rules. A separate network flow benchmark does not evaluate the text classifier.
 

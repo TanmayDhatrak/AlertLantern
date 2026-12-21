@@ -3,6 +3,7 @@ import './detection.test';
 import './behavior.test';
 import './chains.test';
 import './feeds.test';
+import './harness.test';
 import './evaluation.test';
 import './flow.test';
 import './investigator.test';

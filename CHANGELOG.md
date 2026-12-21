@@ -7,6 +7,7 @@
 - The investigator reports why each answer used its route and cites the recorded signals, techniques or counts behind each suggested step. It also recognizes behaviour and chain signals.
 - Indicators record their source and an optional expiry. Expired entries stop matching. A source refresh retires missing entries, leaves other sources unchanged and refuses a list that would retire more than half of the source's entries unless confirmed. Adds migration `0002_indicator_lifecycle`.
 - Added an [independent detection evaluation plan](docs/EVALUATION-PLAN.md) covering data requirements, leakage-safe partitions, interval-based pass rules, minimum sample sizes and engine ablation. No evaluation has been run.
+- Built the plan's offline harness: full-pipeline replay with warm-up rows, component ablation, Wilson and cluster-bootstrap intervals, per-family and prevalence-adjusted results, incident-linking metrics, and `scripts/evaluate-offline.mjs` for local runs with a manifest. The benchmark API keeps its default ten-minute pipeline and 500-fixture limit.
 
 ## Community launch
 

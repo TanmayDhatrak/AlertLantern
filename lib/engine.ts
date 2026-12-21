@@ -74,8 +74,15 @@ export function baselineScore(event:SecurityEvent){
   return {score:known.length?1/(1+Math.exp(Math.max(-30,Math.min(30,benign-malicious)))):.5,known:known.length};
 }
 export function severityFor(risk:number){return risk>=90?'critical':risk>=75?'high':risk>=55?'medium':risk>=30?'low':'info';}
-export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicators:Indicator[]=[], baseline:BaselineHistory[]=[], priorAlerts:PriorAlert[]=[]):Finding {
-  const evidence:Evidence[]=[];
+// Ablation components. The flow classifier and text baseline share the "ml" evidence label but are separate components.
+export const COMPONENTS=['rules','sensor','ml','flow','correlation','anomaly','intelligence','behavior','chain'] as const;
+export const component=(e:Evidence)=>e.title==='Network flow needs review'?'flow':e.engine;
+// `disabled` exists for evaluation ablation only. Intake never passes it.
+export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicators:Indicator[]=[], baseline:BaselineHistory[]=[], priorAlerts:PriorAlert[]=[], disabled:ReadonlySet<string>=new Set()):Finding {
+  const found:Evidence[]=[];
+  // Drop disabled engines as evidence is produced, so dependent engines see the reduced evidence.
+  const evidence={push:(...items:Evidence[])=>found.push(...items.filter(e=>!disabled.has(component(e)))),
+    get length(){return found.length}, flatMap:<T,>(f:(e:Evidence)=>T[])=>found.flatMap(f)};
   for(const rule of rules)if(matchesRule(event,rule))evidence.push({engine:'rules',title:rule.title,detail:rule.description,score:rule.score,technique:rule.technique});
   const flaggedProcess = event.action === "process" && evidence.length > 0;
   // A generic sensor alert remains actionable without guessing an ATT&CK technique.
@@ -91,12 +98,12 @@ export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicato
     ...behaviorSignals(event, baseline));
   // Only technique-bearing findings join a multi-stage chain; behaviour context alone never does.
   evidence.push(...chainSignal(event, [...new Set(evidence.flatMap(e=>e.technique?[e.technique]:[]))], priorAlerts));
-  const engines=new Set(evidence.map(e=>e.engine));
-  const risk=evidence.length?Math.min(99,Math.max(...evidence.map(e=>e.score))+(engines.size>1?3:0)):0;
-  const techniques=[...new Set(evidence.flatMap(e=>e.technique?[e.technique]:[]))];
-  const title=[...evidence].sort((a,b)=>b.score-a.score)[0]?.title||'No detection matched';
-  const summary=evidence.length?`${title} on ${event.host}, account ${event.user}. ${evidence.length} evidence item(s) from ${[...engines].join(', ')}. Risk ${risk}/100 is a heuristic score, not a calibrated probability. Validate the source telemetry and business context before response.`:'No configured rule, correlation, indicator, or baseline threshold matched this event. This does not establish that the event is safe.';
-  return {risk,severity:severityFor(risk),title,techniques,evidence,summary};
+  const engines=new Set(found.map(e=>e.engine));
+  const risk=found.length?Math.min(99,Math.max(...found.map(e=>e.score))+(engines.size>1?3:0)):0;
+  const techniques=[...new Set(found.flatMap(e=>e.technique?[e.technique]:[]))];
+  const title=[...found].sort((a,b)=>b.score-a.score)[0]?.title||'No detection matched';
+  const summary=found.length?`${title} on ${event.host}, account ${event.user}. ${found.length} evidence item(s) from ${[...engines].join(', ')}. Risk ${risk}/100 is a heuristic score, not a calibrated probability. Validate the source telemetry and business context before response.`:'No configured rule, correlation, indicator, or baseline threshold matched this event. This does not establish that the event is safe.';
+  return {risk,severity:severityFor(risk),title,techniques,evidence:found,summary};
 }
 
 export function parseCSV(input:string):Record<string,string>[] {

@@ -26,6 +26,7 @@ jobs:
       - run: npm test
       - run: npm run demo
       - run: node --test ops/lab.test.mjs
+      - run: node --test scripts/evaluate-offline.test.mjs
       - run: python -B -m unittest discover -s collector
       - run: python -B -m unittest discover -s ops
       - run: node ops/verify-backup.mjs

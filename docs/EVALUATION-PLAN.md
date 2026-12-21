@@ -96,9 +96,11 @@ The published report contains the manifest summary, every metric in §5 with int
 
 ## 8. Offline harness work before a run
 
+Status: all five items are built and tested with synthetic fixtures. See [full-pipeline replay, ablation and offline runs](EVALUATION.md#full-pipeline-replay-ablation-and-offline-runs). They have not been run on an independent dataset.
+
 These changes can be built and tested with synthetic fixtures before any dataset is approved:
 
-1. **Full-pipeline replay.** `evaluate()` in `lib/evaluation.ts` passes only ten-minute history and fixture indicators to `analyze`. Give each sequence its own baseline history and prior alerts, as intake does, so behaviour baselines and chains are measured. Keep the current API behaviour for existing callers.
+1. **Full-pipeline replay.** `evaluate()` in `lib/evaluation.ts` passes only ten-minute history and fixture indicators to `analyze`. Give each sequence its own baseline history and prior alerts, as intake does, so behaviour baselines and chains are measured. Keep the current API behaviour for existing callers. *Built: `pipeline: "full"`.*
 2. **Warm-up support.** Mark fixtures as replay-only so that they build history without being scored.
 3. **Ablation switches.** Disable named engines for an evaluation run only, never for intake.
 4. **Offline batch runner.** A command-line script that reads a local labelled file outside the repository, writes aggregate metrics and the manifest, and never uploads data. The 500-fixture API limit stays in place for the hosted API.
