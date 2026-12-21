@@ -118,6 +118,7 @@
 .drawer .investigation-summary small,.drawer .evidence-item p,.drawer .technique-tags a{font-size:12px}
 .drawer .technique-tags,.drawer .drawer-actions{flex-wrap:wrap}
 .drawer .investigation-summary ul{list-style:disc}
+.drawer .investigation-summary li small.basis{display:block;color:var(--muted,#6b7280)}
 .drawer .investigation-summary li+li{margin-top:7px}
 .drawer .investigation-summary small{margin-top:14px;color:#91acbc}
 .drawer .investigation-summary .asked{margin-top:12px;color:#71ddc7}

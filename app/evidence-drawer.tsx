@@ -99,6 +99,13 @@ function Relationships({detail:{data},explore,review,open,busy}:Pick<Actions,'de
  </>;
 }
 
+// Shows which recorded evidence each suggested step rests on, using application-built labels only.
+function basisText(review:Row,i:number){
+ const refs:unknown=review.basis?.[i];
+ const labels=new Map<string,string>((Array.isArray(review.citations)?review.citations:[]).map((c:Row)=>[String(c.ref),String(c.label)]));
+ const shown=Array.isArray(refs)?refs.map(r=>labels.get(String(r))).filter(Boolean):[];
+ return shown.length?' Based on: '+shown.join('; ')+'.':' Standard review step.';
+}
 const modes:Record<string,string>={'evidence-summary':'Evidence summary','hosted-ai':'Hosted AI','local-ai':'Local AI'};
 function Analyst({review,settings,role,busy,run}:{review:Row;settings:Row|null;role:string;busy:boolean;run:(mode:string,question:string)=>Promise<boolean>}){
  const [mode,setMode]=useState('evidence'),[question,setQuestion]=useState(''),[consent,setConsent]=useState(false);
@@ -113,7 +120,7 @@ function Analyst({review,settings,role,busy,run}:{review:Row;settings:Row|null;r
   <span className="section-kicker"><span className="status-dot"/>{(modes[review.mode]||'Analysis').toUpperCase()}</span>
   {!!review.asked&&<p className="asked"><strong>{review.asked}</strong></p>}
   <p className="preserve-lines" aria-live="polite">{review.summary}</p>
-  {!!review.recommendations?.length&&<><h3>Suggested next steps</h3><ul>{review.recommendations.map((r:string,i:number)=><li key={i}>{r}</li>)}</ul></>}
+  {!!review.recommendations?.length&&<><h3>Suggested next steps</h3><ul>{review.recommendations.map((r:string,i:number)=><li key={i}>{r}{Array.isArray(review.basis)&&<small className="basis">{basisText(review,i)}</small>}</li>)}</ul></>}
   <small>{review.notice}</small>
   <form className="analyst-form" onSubmit={e=>{e.preventDefault();void submit();}}>
    <label>Ask about this alert

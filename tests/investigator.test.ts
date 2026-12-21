@@ -160,3 +160,49 @@ test('CLI review packets allow only known templates, counts and catalog techniqu
     await assert.rejects(reviewPacket({...payload,...invalid},'hosted',both,deny),InvestigationInputError);
   }
 });
+
+test('routing records the requested mode, the route used and a fixed reason code',async()=>{
+  const evidence=await investigate(input,both,deny);
+  assert.deepEqual(evidence.route,{requested:'evidence',used:'none',reason:'evidence-requested'});
+  assert.deepEqual((await investigate({...input,mode:'auto'},{},deny)).route,{requested:'auto',used:'none',reason:'not-configured'});
+  assert.deepEqual((await investigate({...input,mode:'hosted'},local,deny)).route,{requested:'hosted',used:'none',reason:'not-configured'});
+  const failed=await investigate({...input,mode:'hosted'},hosted,async()=>new Response('CONFIDENTIAL_PROVIDER_ERROR',{status:500}));
+  assert.deepEqual(failed.route,{requested:'hosted',used:'hosted',reason:'no-valid-selection'});
+  assert.doesNotMatch(JSON.stringify(failed.route),/CONFIDENTIAL/);
+  const chosen=await investigate({...input,mode:'auto'},both,async()=>Response.json({message:{content:'{"choice":1}'}}));
+  assert.deepEqual(chosen.route,{requested:'auto',used:'local',reason:'model-selected'});
+});
+
+test('every suggested step cites evidence that exists in the packet, and citations never carry raw data',async()=>{
+  const result=await investigate(input,{},deny);
+  const refs=new Set(result.citations.map(c=>c.ref));
+  assert.equal(result.basis.length,result.recommendations.length);
+  for(const basis of result.basis)for(const ref of basis)assert.ok(refs.has(ref),'unknown citation '+ref);
+  // Citations resolve to the value shown in their label.
+  const at=(ref:string)=>ref.split(/[.[\]]/).filter(Boolean).reduce((v:any,k)=>v?.[k],result.payload);
+  for(const c of result.citations)assert.ok(c.label.includes(String(at(c.ref)).split(' ')[0]),c.ref+' → '+c.label);
+  assert.deepEqual(result.citations.map(c=>c.ref),['risk','signals[0]','techniques[0]','window.events',
+    'window.failedSignIns','window.successfulSignIns','window.processes','window.relatedAlerts']);
+  const identity=result.recommendations.findIndex(r=>r.includes('identity provider'));
+  assert.deepEqual(result.basis[identity],['techniques[0]','window.failedSignIns']);
+  assert.ok(result.basis.some(b=>b.length===0),'standard steps are labelled as such, not given invented sources');
+  assert.doesNotMatch(JSON.stringify(result.citations),/CONFIDENTIAL|IGNORE_PREVIOUS|T999999|192\.0\.2\.212/);
+});
+
+test('a model reordering keeps each step paired with its own citations',async()=>{
+  const base=await investigate(input,{},deny);
+  const moved=await investigate({...input,mode:'hosted'},hosted,async()=>proposal(2));
+  for(const [i,text] of moved.recommendations.entries())
+    assert.deepEqual(moved.basis[i],base.basis[base.recommendations.indexOf(text)]);
+});
+
+test('behaviour and chain signals reach the analyst packet with their own review steps',async()=>{
+  const alert={...input.alert,techniques:['T1021'],evidence:[
+    {title:'Multi-stage activity across related alerts'},{title:'Account active on an unfamiliar host'}]};
+  const result=await investigate({...input,alert},{},deny);
+  assert.deepEqual(result.payload.signals,['Multi-stage activity across related alerts','Account active on an unfamiliar host']);
+  const chain=result.recommendations.findIndex(r=>r.startsWith('Review the linked alerts in order'));
+  const habit=result.recommendations.findIndex(r=>r.includes('host assignment'));
+  assert.deepEqual(result.basis[chain],['signals[0]']);
+  assert.deepEqual(result.basis[habit],['signals[1]']);
+});

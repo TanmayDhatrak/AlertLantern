@@ -7,10 +7,22 @@ type Row = Record<string, unknown>;
 type RequestMode = 'evidence' | 'auto' | 'local' | 'hosted';
 type Input = {alert:Row; timeline:Row[]; related:Row[]; question?:string; mode?:RequestMode};
 type Endpoint = { url:string; model:string; ollama:boolean; key?:string };
+// Why the answer came from where it did. Reason codes are fixed; provider text never appears here.
+type Route = {
+  requested:RequestMode;
+  used:'none'|'local'|'hosted';
+  reason:'evidence-requested'|'not-configured'|'no-valid-selection'|'model-selected';
+};
+// A citation names a field of the evidence packet and its value as shown to the analyst.
+type Citation = {ref:string; label:string};
 type Result = {
   mode:'evidence-summary'|'local-ai'|'hosted-ai';
   summary:string;
   recommendations:string[];
+  // basis[i] lists the citation refs behind recommendations[i]. Empty means a standard review step.
+  basis:string[][];
+  citations:Citation[];
+  route:Route;
   notice:string;
   payload:Packet;
 };
@@ -24,7 +36,9 @@ const additionalSignals = [
   'New sign-in origin after a stable recent pattern',
   'Failed sign-ins, successful access and suspicious process',
   'Network sensor alert', 'Suspicious language baseline', 'Network flow needs review',
-  'Threat indicator match'
+  'Threat indicator match',
+  'Activity outside this account\'s usual hours', 'Account active on an unfamiliar host',
+  'First-seen process on this host', 'Multi-stage activity across related alerts'
 ];
 const titles = new Set([...rules.map(r => r.title), ...additionalSignals]);
 const count = z.number().int().min(0).max(10000);
@@ -76,24 +90,46 @@ function packet(input:Input): Packet {
   });
 }
 
-function checks(p:Packet) {
-  const items = new Set<string>();
-  const has = (s:string) => p.signals.includes(s);
-  for (const rule of rules) if (has(rule.title)) items.add(rule.remediation);
-  if (has('Threat indicator match'))
-    items.add('Check the indicator source, recency and ownership against the original connection or file.');
-  if (has('Network sensor alert'))
-    items.add('Compare the signature with the application logs and confirm whether the request succeeded.');
-  if (p.techniques.some(t=>t.startsWith('T1110')||t==='T1078') || p.window.failedSignIns)
-    items.add('Compare sign-in times and session identifiers with the identity provider. Check MFA outcomes and shared VPN addresses.');
-  if (p.window.processes) items.add('Verify the parent process, software publisher and initiating session in endpoint records.');
-  if (has('Suspicious language baseline') || has('Network flow needs review'))
-    items.add('Verify the model signal independently using endpoint or network telemetry before changing severity.');
-  if (p.window.relatedAlerts) items.add('Compare related alerts by timing and identity before linking them to the same incident.');
-  items.add('Check the activity with the system owner and compare it with approved changes.');
-  items.add('Preserve the original event and record supporting and conflicting evidence in the case.');
-  return [...items].slice(0,5);
+export function citations(p:Packet):Citation[] {
+  const out:Citation[] = [{ref:'risk',label:'Risk '+p.risk+'/100'}];
+  p.signals.forEach((title,i)=>out.push({ref:'signals['+i+']',label:title}));
+  p.techniques.forEach((id,i)=>out.push({ref:'techniques['+i+']',label:id+' ('+techniques.get(id)+')'}));
+  const names:Record<keyof Packet['window'],string> = {events:'events in window', failedSignIns:'failed sign-ins',
+    successfulSignIns:'successful sign-ins', processes:'process events', relatedAlerts:'related alerts'};
+  for (const [key,label] of Object.entries(names) as [keyof Packet['window'],string][])
+    if (p.window[key]) out.push({ref:'window.'+key,label:p.window[key]+' '+label});
+  return out;
 }
+
+type Check = {text:string; basis:string[]};
+function checkList(p:Packet):Check[] {
+  const items = new Map<string,string[]>();
+  const add = (text:string, basis:string[]) => { if (!items.has(text)) items.set(text,basis); };
+  const signal = (title:string) => p.signals.indexOf(title);
+  const cite = (...titles:string[]) => titles.map(signal).filter(i=>i>=0).map(i=>'signals['+i+']');
+  for (const rule of rules) if (signal(rule.title)>=0) add(rule.remediation, cite(rule.title));
+  if (signal('Threat indicator match')>=0)
+    add('Check the indicator source, recency and ownership against the original connection or file.', cite('Threat indicator match'));
+  if (signal('Network sensor alert')>=0)
+    add('Compare the signature with the application logs and confirm whether the request succeeded.', cite('Network sensor alert'));
+  const identityTechniques = p.techniques.flatMap((t,i)=>t.startsWith('T1110')||t==='T1078'?['techniques['+i+']']:[]);
+  if (identityTechniques.length || p.window.failedSignIns)
+    add('Compare sign-in times and session identifiers with the identity provider. Check MFA outcomes and shared VPN addresses.',
+      [...identityTechniques, ...(p.window.failedSignIns?['window.failedSignIns']:[])]);
+  const behaviour = cite('Activity outside this account\'s usual hours','Account active on an unfamiliar host','First-seen process on this host');
+  if (behaviour.length)
+    add('Confirm the account holder\'s schedule, host assignment and recent software changes before treating the deviation as hostile.', behaviour);
+  if (p.window.processes) add('Verify the parent process, software publisher and initiating session in endpoint records.', ['window.processes']);
+  const model = cite('Suspicious language baseline','Network flow needs review');
+  if (model.length) add('Verify the model signal independently using endpoint or network telemetry before changing severity.', model);
+  const chain = cite('Multi-stage activity across related alerts');
+  if (chain.length) add('Review the linked alerts in order and confirm one session or actor connects them before merging them into a case.', chain);
+  if (p.window.relatedAlerts) add('Compare related alerts by timing and identity before linking them to the same incident.', ['window.relatedAlerts']);
+  add('Check the activity with the system owner and compare it with approved changes.', []);
+  add('Preserve the original event and record supporting and conflicting evidence in the case.', []);
+  return [...items].slice(0,5).map(([text,basis])=>({text,basis}));
+}
+function checks(p:Packet) { return checkList(p).map(c=>c.text); }
 
 function answer(p:Packet, recommendations:string[]) {
   const w = p.window;
@@ -189,29 +225,36 @@ export function prepareReview(payload:unknown) {
   return {packet:result.data, options:checks(result.data)};
 }
 
-export function renderReview(payload:unknown, mode:Result['mode'], choice:number, notice:string):Result {
-  const {packet:p,options}=prepareReview(payload);
-  if (!Number.isInteger(choice)||choice<1||choice>options.length) throw new InvestigationInputError('Invalid check selection.');
-  const [selected]=options.splice(choice-1,1);
-  const recommendations=[selected,...options];
-  return {mode, summary:answer(p,recommendations), recommendations, payload:p,
+const defaultRoute:Route = {requested:'evidence',used:'none',reason:'evidence-requested'};
+export function renderReview(payload:unknown, mode:Result['mode'], choice:number, notice:string, route:Route=defaultRoute):Result {
+  const {packet:p}=prepareReview(payload);
+  const list=checkList(p);
+  if (!Number.isInteger(choice)||choice<1||choice>list.length) throw new InvestigationInputError('Invalid check selection.');
+  const [selected]=list.splice(choice-1,1);
+  const ordered=[selected,...list];
+  const recommendations=ordered.map(c=>c.text);
+  return {mode, summary:answer(p,recommendations), recommendations, basis:ordered.map(c=>c.basis),
+    citations:citations(p), route, payload:p,
     notice:notice+' A person must review the evidence. No action was taken.'};
 }
 
 export async function reviewPacket(payload:unknown, mode:RequestMode, config:Config, transport=fetch):Promise<Result> {
   if (!['evidence','auto','local','hosted'].includes(mode)) throw new InvestigationInputError('Invalid investigation mode.');
   const {packet:p,options}=prepareReview(payload);
-  const fallback=(why:string)=>renderReview(p,'evidence-summary',1,why);
-  if (mode==='evidence') return fallback('Evidence summary. No model was contacted.');
   const local=mode!=='hosted';
+  const used=mode==='evidence'?'none':local?'local':'hosted';
+  const fallback=(why:string,reason:Route['reason'])=>renderReview(p,'evidence-summary',1,why,{requested:mode,used:reason==='evidence-requested'?'none':used,reason});
+  if (mode==='evidence') return fallback('Evidence summary. No model was contacted.','evidence-requested');
   const name=local?'Local':'Hosted';
   const provider=endpoint(config,local);
-  if (!provider) return fallback(name+' model unavailable. Using the evidence summary.');
+  if (!provider) return renderReview(p,'evidence-summary',1,name+' model unavailable. Using the evidence summary.',
+    {requested:mode,used:'none',reason:'not-configured'});
   try {
     const choice=await rank(provider,p,options,transport);
-    return renderReview(p,local?'local-ai':'hosted-ai',choice,name+' model prioritized one of the listed checks.');
+    return renderReview(p,local?'local-ai':'hosted-ai',choice,name+' model prioritized one of the listed checks.',
+      {requested:mode,used,reason:'model-selected'});
   } catch {
-    return fallback(name+' model returned no valid selection. Using the evidence summary.');
+    return fallback(name+' model returned no valid selection. Using the evidence summary.','no-valid-selection');
   }
 }
 

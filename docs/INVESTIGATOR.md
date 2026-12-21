@@ -19,6 +19,12 @@ The application receives the typed question, limited to 500 characters. Do not p
 
 The settings check reports configuration presence only. A successful live request verifies connectivity. A request timeout (12 seconds), an invalid choice, redirect, oversize reply (32 KiB) or provider error falls back to an evidence summary. The legacy `use_llm` option is handled by the API. An absent configuration can yield a configuration error on that legacy path. A model cannot change risk, evidence, incident state or access controls. The investigator does not use containment tools.
 
+### Routing reasons and citations
+
+Every answer includes a `route` record. It shows the requested mode, the route used (`none`, `local` or `hosted`) and one fixed reason code: `evidence-requested`, `not-configured`, `no-valid-selection` or `model-selected`. Reason codes never include provider responses.
+
+Each suggested step has a `basis` entry listing the evidence it rests on. Each entry is a reference into the evidence packet, such as `signals[0]`, `techniques[0]` or `window.failedSignIns`. The `citations` list gives the application-built label for each reference. A model reordering moves each step together with its basis. An empty basis marks a standard review step that applies to every alert. The drawer shows these sources under each step. Citations name only recorded signal titles, catalog techniques and counts, never raw event text.
+
 ## Offline Windows workflow
 
 Save the alert's **evidence packet** as `evidence.json`, outside the repository. Never substitute a raw event or full report. Run the following commands from the working checkout. Node 22.13 or later and installed project dependencies are required. For `--offline`, install the optional runtime described below before running the second command. The repository excludes these dependencies and model weights.
