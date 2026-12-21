@@ -1,11 +1,11 @@
 import {normalize,analyze} from '../engine';
 import {WINDOW_MS,identity} from '../context-signals';
 import {BASELINE_DAYS,type BaselineHistory} from '../behavior';
+import {BaselineIndex} from './baseline-index';
 import {CHAIN_HOURS,type PriorAlert} from '../chains';
 import type {SecurityEvent, Indicator} from '../types';
 import {APIError,db,id,now,rows,sql,write,type Session} from './core';
-// Per-account and per-host history for behaviour baselines. Bounded per query; a truncated history
-// only delays a baseline (it must still reach the minimum count and days) and never widens scope.
+// Sampling the latest rows can miss earlier activity. Keep the scope and row limits explicit.
 const BASELINE_ROWS=1000;
 async function baselineHistory(owner:string,sample:boolean,events:SecurityEvent[]):Promise<BaselineHistory[]>{
  const from=new Date(Date.parse(events[0].timestamp)-BASELINE_DAYS*86_400_000).toISOString(),to=events[events.length-1].timestamp;
@@ -45,12 +45,12 @@ export async function ingest(session:Session,input:Record<string,unknown>[],samp
  const recent:SecurityEvent[]=stored.map(r=>({...r,raw:{},sample:!!r.sample} as SecurityEvent));
  // Expired or retired indicators stop matching new intake. They stay stored for audit and backups.
  const intel=sample?[]:await rows('SELECT value,type,note,source FROM indicators WHERE owner=? AND (expires_at IS NULL OR expires_at>?)',owner,now()) as Indicator[];
- const baseline=await baselineHistory(owner,sample,events),chain=await priorAlerts(owner,sample,events);
+ const baseline=new BaselineIndex(await baselineHistory(owner,sample,events)),chain=await priorAlerts(owner,sample,events);
  const keys=events.flatMap(e=>e.idempotency?[e.idempotency]:[]);const seen=new Set<string>();
  for(let start=0;start<keys.length;start+=90){const chunk=keys.slice(start,start+90);const old=await rows(`SELECT idempotency FROM events WHERE owner=? AND idempotency IN (${chunk.map(()=>'?').join(',')})`,owner,...chunk);old.forEach(e=>seen.add(e.idempotency));}
  const statements:D1PreparedStatement[]=[];const results:unknown[]=[];let alertCount=0,duplicates=0;
  for(const event of events){if(event.idempotency&&seen.has(event.idempotency)){duplicates++;continue;}if(event.idempotency)seen.add(event.idempotency);
-  event.id=id();const finding=analyze(event,recent,intel,baseline,chain);recent.push(event);baseline.push(event);
+  event.id=id();const finding=analyze(event,recent,intel,baseline.forEvent(event),chain);recent.push(event);baseline.add(event);
   statements.push(db().prepare('INSERT INTO events (id,owner,received_at,timestamp,source,host,user,action,outcome,src_ip,dst_ip,process,command,message,raw,sample,risk,severity,techniques,evidence,idempotency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(event.id,owner,now(),event.timestamp,event.source,event.host,event.user,event.action,event.outcome,event.src_ip,event.dst_ip,event.process,event.command,event.message,JSON.stringify(event.raw),event.sample?1:0,finding.risk,finding.severity,JSON.stringify(finding.techniques),JSON.stringify(finding.evidence),event.idempotency||null));
   if(finding.risk>=55){alertCount++;const alertId=id();chain.push({id:alertId,title:finding.title,timestamp:event.timestamp,host:event.host,user:event.user,techniques:finding.techniques,sample:event.sample});statements.push(db().prepare('INSERT INTO alerts (id,owner,event_id,created_at,title,severity,risk,status,evidence,techniques,summary) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(alertId,owner,event.id,now(),finding.title,finding.severity,finding.risk,'open',JSON.stringify(finding.evidence),JSON.stringify(finding.techniques),finding.summary));}
   results.push({id:event.id,risk:finding.risk,severity:finding.severity});

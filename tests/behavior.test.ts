@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyze, normalize } from "../lib/engine";
+import { BaselineIndex } from "../lib/server/baseline-index";
 import { behaviorSignals, BASELINE_DAYS, MIN_HISTORY } from "../lib/behavior";
 import { GET, POST } from "../app/api/[...path]/route";
 
@@ -16,6 +17,23 @@ function workdays(count = 25, sample = false) {
 }
 const titles = (fields: Record<string, unknown>, history = workdays()) =>
   behaviorSignals(event(fields), history).map(s => s.title).sort();
+
+test("indexed intake preserves evidence and skips unrelated history", () => {
+  const mixed = [...workdays(), ...workdays().map(e => ({...e, user: "other", host: "LAB-HOST-02"})),
+    ...workdays().map(e => ({...e, user: "unrelated", host: "elsewhere"}))];
+  const index = new BaselineIndex(mixed);
+  const both = event({timestamp: day(6, 3), user: "ANALYST", process: "new.exe"});
+  const cross = event({timestamp: day(6, 3), host: "lab-host-02", process: "new.exe"});
+  assert.equal(index.forEvent(both).length, 25, "a row matching both keys is visited once");
+  assert.equal(index.forEvent(cross).length, 50, "include the account and the other host");
+  const sameBatch = event({timestamp: day(5, 7), host: "lab-host-02", process: "new.exe"});
+  index.add(sameBatch);
+  mixed.push(sameBatch);
+  for (const probe of [both, cross, event({timestamp: day(1, 10)}), event({timestamp: day(6, 3)}, true)]) {
+    assert.deepEqual(behaviorSignals(probe, index.forEvent(probe)), behaviorSignals(probe, mixed));
+  }
+  assert.equal(new BaselineIndex([]).forEvent(cross).length, 0, "requests never share the index");
+});
 
 test("ordinary activity matching the account and host history raises no behaviour signal", () => {
   assert.deepEqual(titles({ timestamp: day(6, 10, 30) }), []);
