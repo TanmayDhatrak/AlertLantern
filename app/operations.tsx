@@ -57,12 +57,13 @@ export function Operations({settings,log,createToken,busy,act,role}:PanelActions
 export function IntelligenceImport({close,busy,act,notify}:PanelActions&{close:()=>void}){
  const [text,setText]=useState(''),[note,setNote]=useState(''),[reviewed,setReviewed]=useState(false);
  const [reading,setReading]=useState(false),[error,setError]=useState('');
+ const [source,setSource]=useState(''),[days,setDays]=useState(''),[refresh,setRefresh]=useState(false),[shrink,setShrink]=useState(false);
  const entries=text.split(/\r?\n/).filter(line=>line.trim()&&!line.trim().startsWith('#'));
  function change(next:string){setText(next);setError('');setReviewed(false);}
- async function load(input:()=>Promise<{text:string;note:string}>){
+ async function load(input:()=>Promise<{text:string;note:string;source?:string}>){
   setReading(true);setError('');setReviewed(false);
   try{
-   const data=await input();change(data.text);setNote(data.note);
+   const data=await input();change(data.text);setNote(data.note);setSource(data.source||'');
   }catch(e){setError((e as Error).message);}
   finally{setReading(false);}
  }
@@ -71,14 +72,16 @@ export function IntelligenceImport({close,busy,act,notify}:PanelActions&{close:(
    e.preventDefault();
    if(!reviewed||!entries.length||entries.length>1000||reading)return;
    void act(async()=>{
-    const result=await api('intelligence/import','POST',{text,note:note.trim()});
-    notify(result.added+' added · '+result.duplicates+' duplicates skipped');close();
+    const result=await api('intelligence/import','POST',{text,note:note.trim(),source:source.trim()||undefined,
+     expires_days:days?Number(days):undefined,refresh,allow_shrink:refresh&&shrink});
+    notify(refresh?result.refreshed+' refreshed · '+result.retired+' retired · '+result.other_source+' kept from other sources'
+     :result.added+' added · '+result.duplicates+' duplicates skipped');close();
    });
   }}>
    <p className="import-help">Paste up to 1,000 indicators, one per line, or use CSV with type and value. Review each source before applying it to future live events.</p>
    <div className="feed-actions">
     <button type="button" className="button subtle" disabled={busy||reading||!!text.trim()} onClick={()=>void load(async()=>{
-     const data=await api('intelligence/preview');return {text:data.text,note:data.note||'Feodo Tracker'};
+     const data=await api('intelligence/preview');return {text:data.text,note:data.note||'Feodo Tracker',source:data.source||'Feodo Tracker'};
     })}><Globe size={15}/>Preview Feodo Tracker</button>
     <label className="file-input"><Upload size={15}/>Choose file
      <input type="file" accept=".txt,.csv" disabled={busy||reading||!!text.trim()} onChange={e=>{
@@ -96,6 +99,12 @@ export function IntelligenceImport({close,busy,act,notify}:PanelActions&{close:(
     <textarea className="mono" rows={7} maxLength={600000} required disabled={reading||busy} placeholder="192.0.2.44" value={text} onChange={e=>change(e.target.value)}/>
    </label>
    <label>Source and context<input maxLength={200} value={note} onChange={e=>{setNote(e.target.value);setReviewed(false);}} disabled={reading||busy} placeholder="Reviewed team feed"/></label>
+   <div className="two-fields">
+    <label>Source name<input maxLength={120} value={source} onChange={e=>{setSource(e.target.value);setReviewed(false);}} disabled={reading||busy} placeholder="Team blocklist"/></label>
+    <label>Expire after (days)<input type="number" min={1} max={365} step={1} value={days} onChange={e=>{setDays(e.target.value);setReviewed(false);}} disabled={reading||busy} placeholder="Never"/></label>
+   </div>
+   <label className="check-line"><input type="checkbox" checked={refresh} disabled={reading||busy||!source.trim()} onChange={e=>{setRefresh(e.target.checked);setShrink(false);setReviewed(false);}}/>Replace this source's previous list. Missing entries expire now. Other sources stay unchanged.</label>
+   {refresh&&<label className="check-line"><input type="checkbox" checked={shrink} onChange={e=>{setShrink(e.target.checked);setReviewed(false);}}/>Allow a list that retires more than half of this source's active entries.</label>}
    {(error||entries.length>1000)&&<p role="alert" className="danger-text">{error||'Reduce the list to 1,000 entries.'}</p>}
    <label className="check-line"><input type="checkbox" required checked={reviewed} disabled={reading||!entries.length} onChange={e=>setReviewed(e.target.checked)}/>I reviewed this list and want to import it.</label>
    <button className="button primary full-width" disabled={busy||!entries.length||entries.length>1000||!reviewed||reading}>Import indicators</button>

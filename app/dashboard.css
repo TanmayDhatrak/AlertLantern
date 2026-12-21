@@ -109,6 +109,8 @@
 .app-shell .modal .file-input:focus-within{outline:2px solid var(--accent)}
 .app-shell .modal .check-line,.drawer .check-line{display:flex;align-items:flex-start;gap:10px;color:#b2c8da;font-size:13px;line-height:1.55;cursor:pointer}
 .app-shell .check-line input[type=checkbox]{width:16px;height:16px;flex:none;margin:2px 0 0;accent-color:var(--accent)}
+.app-shell .modal .two-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:560px){.app-shell .modal .two-fields{grid-template-columns:1fr}}
 .drawer:focus-visible{outline:none}
 .drawer .drawer-content>h2{font-size:21px}
 .drawer .drawer-content h3{font-size:15px}

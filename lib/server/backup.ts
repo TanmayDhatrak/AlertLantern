@@ -6,7 +6,7 @@ const tables=['events','alerts','cases','indicators','benchmarks','audit'] as co
 const wideColumns={
   events:['raw','message','process','command','evidence','techniques','user','host','src_ip','dst_ip'],
   alerts:['evidence','summary','techniques','title'], cases:['notes','tasks','title','description'],
-  indicators:['value','note'],benchmarks:['dataset','result'],audit:['detail','actor','action']
+  indicators:['value','note','source'],benchmarks:['dataset','result'],audit:['detail','actor','action']
 };
 const MAX=12*1024*1024;
 const limit=5000;

@@ -5,6 +5,7 @@
 - Added per-account and per-host behaviour baselines: unusual hours, unfamiliar hosts and first-seen processes, with a cold-start minimum and evidence that stays below the alert threshold on its own.
 - Added 72-hour multi-stage chains: three alerts sharing a host or account across three ATT&CK tactics add explained chain evidence.
 - The investigator reports why each answer used its route and cites the recorded signals, techniques or counts behind each suggested step. It also recognizes behaviour and chain signals.
+- Indicators record their source and an optional expiry. Expired entries stop matching. A source refresh retires missing entries, leaves other sources unchanged and refuses a list that would retire more than half of the source's entries unless confirmed. Adds migration `0002_indicator_lifecycle`.
 
 ## Community launch
 

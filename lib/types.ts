@@ -6,7 +6,7 @@ export type SecurityEvent = {
 };
 export type Evidence = { engine: string; title: string; detail: string; score: number; technique?: string };
 export type Finding = { risk: number; severity: string; title: string; techniques: string[]; evidence: Evidence[]; summary: string };
-export type Indicator = { value: string; type: string; note: string };
+export type Indicator = { value: string; type: string; note: string; source?: string | null };
 export type Selection = Record<string, string | number | (string | number)[]>;
 export type Rule = {
   id: string; title: string;

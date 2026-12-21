@@ -39,6 +39,8 @@ export const audit = sqliteTable("audit", {
 export const indicators = sqliteTable("indicators", {
   id: text("id").primaryKey(), owner: text("owner").notNull(), value: text("value").notNull(),
   type: text("type").notNull(), note: text("note").notNull(), createdAt: text("created_at").notNull(),
+  // Attribution and lifetime. Null source means a manual entry; null expiry never expires.
+  source: text("source"), expiresAt: text("expires_at"), updatedAt: text("updated_at"),
 }, t => [uniqueIndex("indicator_owner_value").on(t.owner,t.value)]);
 
 export const tokens = sqliteTable("api_tokens", {

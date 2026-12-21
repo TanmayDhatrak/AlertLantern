@@ -98,7 +98,7 @@ export function indicatorSignals(event: SecurityEvent, indicators: Indicator[]):
     const value = i.value.trim().toLowerCase().replace(/\.$/, "");
     if (!value || !["ip", "domain", "hash"].includes(i.type)) continue;
     const match = i.type === "ip" ? endpoints.has(origin(i.value)) : tokens.has(value);
-    if (match) hits.push({ engine: "intelligence", title: "Threat indicator match", detail: i.type + ": " + i.value + ". " + i.note, score: 90 });
+    if (match) hits.push({ engine: "intelligence", title: "Threat indicator match", detail: i.type + ": " + i.value + ". " + (i.source ? "Source: " + i.source + ". " : "") + i.note, score: 90 });
   }
   return hits;
 }

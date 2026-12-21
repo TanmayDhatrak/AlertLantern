@@ -43,7 +43,8 @@ export async function ingest(session:Session,input:Record<string,unknown>[],samp
  const first=Date.parse(events[0].timestamp)-WINDOW_MS,last=events[events.length-1].timestamp;
  const stored=await rows("SELECT id,timestamp,host,user,action,outcome,src_ip,sample FROM events WHERE owner=? AND action='authentication' AND sample=? AND timestamp>=? AND timestamp<=? ORDER BY timestamp DESC LIMIT 2500",owner,sample?1:0,new Date(first).toISOString(),last);
  const recent:SecurityEvent[]=stored.map(r=>({...r,raw:{},sample:!!r.sample} as SecurityEvent));
- const intel=sample?[]:await rows('SELECT value,type,note FROM indicators WHERE owner=?',owner) as Indicator[];
+ // Expired or retired indicators stop matching new intake. They stay stored for audit and backups.
+ const intel=sample?[]:await rows('SELECT value,type,note,source FROM indicators WHERE owner=? AND (expires_at IS NULL OR expires_at>?)',owner,now()) as Indicator[];
  const baseline=await baselineHistory(owner,sample,events),chain=await priorAlerts(owner,sample,events);
  const keys=events.flatMap(e=>e.idempotency?[e.idempotency]:[]);const seen=new Set<string>();
  for(let start=0;start<keys.length;start+=90){const chunk=keys.slice(start,start+90);const old=await rows(`SELECT idempotency FROM events WHERE owner=? AND idempotency IN (${chunk.map(()=>'?').join(',')})`,owner,...chunk);old.forEach(e=>seen.add(e.idempotency));}
