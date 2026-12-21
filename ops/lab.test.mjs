@@ -5,7 +5,22 @@ import {randomBytes} from 'node:crypto';
 import {existsSync,mkdtempSync,readFileSync,writeFileSync,statSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join,resolve} from 'node:path';
-import {createRuntime,gateway,snapshot,startLab} from './lab.mjs';
+import {createRuntime,gateway,snapshot,startLab,checkBackupSize} from './lab.mjs';
+
+test('backup storage warning counts only generated snapshot files and never prunes',t=>{
+  const directory=temporaryLab(t);
+  const files=['lab-2026-01-01T00-00-00.000Z.json','lab-2026-01-02T00-00-00.000Z.json'];
+  for(const name of files)writeFileSync(join(directory,name),'12345');
+  writeFileSync(join(directory,'unrelated.json'),'ignored');
+  const warnings=[];
+  const warn=msg=>warnings.push(msg);
+  assert.equal(checkBackupSize(directory,11,warn),10);
+  assert.equal(warnings.length,0);
+  assert.equal(checkBackupSize(directory,10,warn),10);
+  assert.equal(warnings.length,1);
+  assert.match(warnings[0],/2 snapshots/);
+  assert.ok(files.every(name=>readFileSync(join(directory,name),'utf8')==='12345'));
+});
 
 function temporaryLab(t){
   const base=resolve(tmpdir());

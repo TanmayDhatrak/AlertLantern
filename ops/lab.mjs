@@ -186,6 +186,20 @@ export async function createRuntime({dist='dist',state=false}={}){
   }catch(error){await mf.dispose();throw error}
 }
 
+export function checkBackupSize(directory,threshold=512*1024*1024,warn=console.warn){
+  let bytes=0,count=0;
+  for(const name of readdirSync(directory)){
+    if(!/^lab-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z\.json$/.test(name))continue;
+    const info=lstatSync(join(directory,name));
+    if(!info.isFile())continue;
+    bytes+=info.size;
+    count++;
+  }
+  if(bytes>=threshold)warn('Lab backup storage warning. '+count+' snapshots use '+Math.ceil(bytes/1048576)+
+    ' MiB. Check disk space and verify your external copies. No files were removed.');
+  return bytes;
+}
+
 export async function snapshot(dispatch,directory){
   const response=await dispatch('http://127.0.0.1:8789/api/backup',{headers:labOwner});
   if(!response.ok)throw Error('Backup HTTP '+response.status);
@@ -196,6 +210,8 @@ export async function snapshot(dispatch,directory){
   mkdirSync(directory,{recursive:true,mode:0o700});
   const filename='lab-'+new Date().toISOString().replaceAll(':','-')+'.json';
   writeFileSync(join(directory,filename),JSON.stringify(b),{flag:'wx',mode:0o600});
+  try{checkBackupSize(directory)}
+  catch{console.warn('Snapshot saved. Backup directory size could not be checked.')}
   return filename;
 }
 

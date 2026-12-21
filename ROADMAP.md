@@ -13,6 +13,6 @@ The interactive lab supports alert triage, case work and offline recovery. These
 
 ## Operational validation
 
-Use synthetic data for pull requests. Test container startup, bounded backup storage, recovery, collector replay and runtime compatibility. Independent security review, real-world accuracy and sustained hosted load require separate evaluations.
+Use synthetic data for pull requests. Automated checks cover Docker startup, sign-in, queued delivery, replay, restart, offline recovery and Python 3.11 and 3.13. Local backup storage has a size warning. Operators still need to verify their own restore process and disk capacity. Independent security review, real-world accuracy and sustained hosted load require separate evaluations.
 
 Hosted telemetry delivery, provider configuration, multi-user access and expiry policies belong to each operator. Do not include operational data or credentials in this repository.

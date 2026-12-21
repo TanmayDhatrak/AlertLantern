@@ -127,7 +127,7 @@ async def events(batch: EventBatch, request: Request, authorization: str = Heade
     expected = os.getenv("COLLECTOR_LOCAL_TOKEN", "")
     if not expected or not hmac.compare_digest(authorization.encode(), f"Bearer {expected}".encode()):
         raise HTTPException(401, "A collector-local bearer token is required.")
-    if request.client and request.client.host not in {"127.0.0.1", "::1", "testclient"}:
+    if request.client is None or request.client.host not in {"127.0.0.1", "::1"}:
         raise HTTPException(403, "Collector accepts loopback clients only.")
     try:
         reviewed = [prepare(event, "collector-" + uuid.uuid4().hex) for event in batch.events]

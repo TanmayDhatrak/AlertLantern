@@ -1,9 +1,9 @@
 import asyncio
+import socket
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 import httpx
-from fastapi.testclient import TestClient
 from app import MAX_RETRY_AFTER, app, destination, forward, retry_after
 
 class CollectorTests(unittest.TestCase):
@@ -16,10 +16,52 @@ class CollectorTests(unittest.TestCase):
         with patch.dict("os.environ", {"SOC_URL": "http://127.0.0.1:5173"}):
             self.assertEqual(destination(), "http://127.0.0.1:5173/api/ingest")
 
+    def call_local_endpoint(self, headers=None, client=("127.0.0.1", 50000), events=({"message": "x"},)):
+        """Call the loopback service in process through ASGI. Forwarding, sleeps and sockets are blocked."""
+        async def run():
+            transport = httpx.ASGITransport(app=app, client=client)
+            async with httpx.AsyncClient(transport=transport, base_url="http://collector.test") as local:
+                return await local.post("/events", json={"events": list(events)}, headers=headers or {})
+        upstream = AsyncMock(side_effect=AssertionError("forward must not be called"))
+        no_sleep = AsyncMock(side_effect=AssertionError("no sleep expected"))
+        # Outbound connections need name resolution or create_connection; the event loop's own
+        # internal socket pair on Windows uses neither, so both are blocked here.
+        offline = AssertionError("no network expected")
+        with patch("app.forward", new=upstream), patch("app._pause", new=no_sleep), \
+                patch.object(socket, "getaddrinfo", side_effect=offline), \
+                patch.object(socket, "create_connection", side_effect=offline):
+            result = asyncio.run(run())
+        upstream.assert_not_awaited()
+        no_sleep.assert_not_awaited()
+        return result
+
     def test_local_endpoint_requires_token(self):
         with patch.dict("os.environ", {"COLLECTOR_LOCAL_TOKEN": "local-test"}):
-            result = TestClient(app).post("/events", json={"events": [{"message": "x"}]})
-            self.assertEqual(result.status_code, 401)
+            self.assertEqual(self.call_local_endpoint().status_code, 401)
+            self.assertEqual(self.call_local_endpoint({"Authorization": "Bearer wrong"}).status_code, 401)
+
+    def test_local_endpoint_is_unavailable_without_configured_token(self):
+        with patch.dict("os.environ", {"COLLECTOR_LOCAL_TOKEN": ""}):
+            self.assertEqual(self.call_local_endpoint({"Authorization": "Bearer "}).status_code, 401)
+
+    def test_local_endpoint_rejects_unknown_peer(self):
+        with patch.dict("os.environ", {"COLLECTOR_LOCAL_TOKEN": "local-test"}):
+            result = self.call_local_endpoint({"Authorization": "Bearer local-test"}, client=None, events=[{}])
+            self.assertEqual(result.status_code, 403)
+
+    def test_local_endpoint_rejects_non_loopback_client(self):
+        with patch.dict("os.environ", {"COLLECTOR_LOCAL_TOKEN": "local-test"}):
+            # Only real loopback addresses pass. The former test-only "testclient" name is refused.
+            for host in ["192.0.2.50", "testclient", "localhost"]:
+                with self.subTest(host=host):
+                    result = self.call_local_endpoint({"Authorization": "Bearer local-test"}, client=(host, 50000))
+                    self.assertEqual(result.status_code, 403)
+            for host in ["127.0.0.1", "::1"]:
+                with self.subTest(host=host):
+                    # An empty event passes the loopback check, then fails validation before any forwarding.
+                    result = self.call_local_endpoint({"Authorization": "Bearer local-test"}, client=(host, 50000),
+                                                      events=[{}])
+                    self.assertEqual(result.status_code, 400)
 
     def test_forward_sets_both_boundaries(self):
         def handler(request):

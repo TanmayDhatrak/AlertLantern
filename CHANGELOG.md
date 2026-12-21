@@ -5,6 +5,9 @@
 - Published the original dashboard and detection engine with a browser-only sample database and a persistent loopback lab.
 - Added a contributor guide, issue forms, review checklist and automated verification for the app, browser bundle, collector and recovery tools.
 - Expanded the queue and restore checks to cover interrupted writes, duplicate records and failed restores.
+- Verified Docker startup, sign-in, queued synthetic delivery, replay, restart and offline restore on Ubuntu. Test the collector and operations tools on Python 3.11 and 3.13.
+- Restricted the local collector to known IPv4 and IPv6 loopback peers with a valid token. Replaced the deprecated test client with in-process HTTPX tests.
+- Added a warning when local lab snapshots reach 512 MiB. The lab retains every snapshot.
 
 ## 2.2.0 · December 2026
 - Tested four network flow strategies across nine held-out attack families. The deployed classifier remains advisory.

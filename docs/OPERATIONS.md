@@ -58,7 +58,7 @@ Run one sender per queue. Each invocation processes at most the initial queue de
 
 Use the owner-only backup download for a fresh portable export. It excludes API tokens, rate counters and owner fields. Exports have a limit of 5,000 rows per table and 12 MiB overall. An oversized export must be resolved without discarding records needed for recovery.
 
-For optional periodic **local lab** snapshots set `$env:LAB_BACKUP_HOURS='24'` before starting Compose. Values 1–596 run at startup and at that hourly interval while the lab is running. Zero is disabled. Local snapshots live under `/var/lib/opensoc/backups` inside the data volume. Monitor disk space. This local directory is not pruned automatically. Snapshot errors appear on the dashboard service's console. Copy successful backups to an independently protected, encrypted location outside the volume. Never commit these records.
+For optional periodic **local lab** snapshots set `$env:LAB_BACKUP_HOURS='24'` before starting Compose. Values 1–596 run at startup and at that hourly interval while the lab is running. Zero is disabled. Local snapshots live under `/var/lib/opensoc/backups` inside the data volume. After each successful write the lab warns on its console when generated local snapshots total 512 MiB or more. The warning leaves every file in place. Check free space and confirm a separate copy restores successfully before archiving older snapshots. Snapshot errors appear on the dashboard service's console. Copy successful backups to an independently protected, encrypted location outside the volume. Never commit these records.
 
 ```powershell
 docker compose cp dashboard:/var/lib/opensoc/backups "$env:LOCALAPPDATA\opensoc-snapshots"

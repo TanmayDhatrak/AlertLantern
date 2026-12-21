@@ -2,6 +2,7 @@
 import asyncio
 import io
 import os
+import socket
 import sqlite3
 import tempfile
 import unittest
@@ -9,7 +10,6 @@ from contextlib import closing
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
-from fastapi.testclient import TestClient
 import httpx
 
 import app
@@ -93,17 +93,32 @@ class IntakeTests(unittest.TestCase):
             self.assertLessEqual(len(review.encode({"events": group})), review.MAX_BATCH)
 
     def test_http_preparation_before_forwarding(self):
-        with patch("app.forward", new=AsyncMock(return_value={"ingested": 1})) as send:
-            client = TestClient(app.app)
-            header = {"Authorization": "Bearer local-example"}
-            result = client.post("/events", json={"events": [{"message": "Bearer private", "token": "sensitive"}]}, headers=header)
-            self.assertEqual(result.status_code, 200)
-            args = send.await_args.args[0][0]
-            self.assertEqual(args["token"], "[REDACTED]")
-            self.assertNotIn("private", args["message"])
-            self.assertTrue(args["idempotency_key"])
-            self.assertEqual(client.post("/events", json={"events": [{}]}, headers=header).status_code, 400)
-            send.assert_awaited_once()
+        header = {"Authorization": "Bearer local-example"}
+
+        async def requests():
+            # In-process ASGI call from a loopback client address; no server or socket is opened.
+            transport = httpx.ASGITransport(app=app.app, client=("127.0.0.1", 50000))
+            async with httpx.AsyncClient(transport=transport, base_url="http://collector.test") as client:
+                accepted = await client.post("/events", headers=header,
+                                             json={"events": [{"message": "Bearer private", "token": "sensitive"}]})
+                rejected = await client.post("/events", json={"events": [{}]}, headers=header)
+            return accepted, rejected
+
+        offline = AssertionError("no network expected")
+        no_sleep = AsyncMock(side_effect=AssertionError("no sleep expected"))
+        with patch("app.forward", new=AsyncMock(return_value={"ingested": 1})) as send, \
+                patch("app._pause", new=no_sleep), \
+                patch.object(socket, "getaddrinfo", side_effect=offline), \
+                patch.object(socket, "create_connection", side_effect=offline):
+            accepted, rejected = asyncio.run(requests())
+        self.assertEqual(accepted.status_code, 200)
+        args = send.await_args.args[0][0]
+        self.assertEqual(args["token"], "[REDACTED]")
+        self.assertNotIn("private", args["message"])
+        self.assertTrue(args["idempotency_key"])
+        self.assertEqual(rejected.status_code, 400)
+        send.assert_awaited_once()
+        no_sleep.assert_not_awaited()
 
     def test_no_credentials_or_recognized_secrets_in_payload(self):
         self.source.write_bytes(data([{"message": "passwd=private-data", "details": {"apiKey": "private-key"}}]))
