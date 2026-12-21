@@ -1,7 +1,24 @@
 import {normalize,analyze} from '../engine';
-import {WINDOW_MS} from '../context-signals';
+import {WINDOW_MS,identity} from '../context-signals';
+import {BASELINE_DAYS,type BaselineHistory} from '../behavior';
 import type {SecurityEvent, Indicator} from '../types';
 import {APIError,db,id,now,rows,sql,write,type Session} from './core';
+// Per-account and per-host history for behaviour baselines. Bounded per query; a truncated history
+// only delays a baseline (it must still reach the minimum count and days) and never widens scope.
+const BASELINE_ROWS=1000;
+async function baselineHistory(owner:string,sample:boolean,events:SecurityEvent[]):Promise<BaselineHistory[]>{
+ const from=new Date(Date.parse(events[0].timestamp)-BASELINE_DAYS*86_400_000).toISOString(),to=events[events.length-1].timestamp;
+ const out:BaselineHistory[]=[],seen=new Set<string>();
+ const pick=(field:'user'|'host')=>[...new Set(events.map(e=>identity(e[field]).toLowerCase()).filter(Boolean))];
+ for(const [field,values,extra] of [['user',pick('user'),''],['host',pick('host')," AND action='process'"]] as const){
+  for(let start=0;start<values.length;start+=40){
+   const chunk=values.slice(start,start+40);
+   const found=await rows(`SELECT id,timestamp,host,user,action,process,sample FROM events WHERE owner=? AND sample=? AND timestamp>=? AND timestamp<?${extra} AND lower(${field}) IN (${chunk.map(()=>'?').join(',')}) ORDER BY timestamp DESC LIMIT ${BASELINE_ROWS}`,owner,sample?1:0,from,to,...chunk);
+   for(const r of found)if(!seen.has(r.id)){seen.add(r.id);out.push({...r,sample:!!r.sample} as BaselineHistory);}
+  }
+ }
+ return out;
+}
 export async function ingest(session:Session,input:Record<string,unknown>[],sample=false){
  const {owner}=session;
  if(!input.length||input.length>100)throw new APIError(400,'Submit between 1 and 100 events per request.');
@@ -12,11 +29,12 @@ export async function ingest(session:Session,input:Record<string,unknown>[],samp
  const stored=await rows("SELECT id,timestamp,host,user,action,outcome,src_ip,sample FROM events WHERE owner=? AND action='authentication' AND sample=? AND timestamp>=? AND timestamp<=? ORDER BY timestamp DESC LIMIT 2500",owner,sample?1:0,new Date(first).toISOString(),last);
  const recent:SecurityEvent[]=stored.map(r=>({...r,raw:{},sample:!!r.sample} as SecurityEvent));
  const intel=sample?[]:await rows('SELECT value,type,note FROM indicators WHERE owner=?',owner) as Indicator[];
+ const baseline=await baselineHistory(owner,sample,events);
  const keys=events.flatMap(e=>e.idempotency?[e.idempotency]:[]);const seen=new Set<string>();
  for(let start=0;start<keys.length;start+=90){const chunk=keys.slice(start,start+90);const old=await rows(`SELECT idempotency FROM events WHERE owner=? AND idempotency IN (${chunk.map(()=>'?').join(',')})`,owner,...chunk);old.forEach(e=>seen.add(e.idempotency));}
  const statements:D1PreparedStatement[]=[];const results:unknown[]=[];let alertCount=0,duplicates=0;
  for(const event of events){if(event.idempotency&&seen.has(event.idempotency)){duplicates++;continue;}if(event.idempotency)seen.add(event.idempotency);
-  event.id=id();const finding=analyze(event,recent,intel);recent.push(event);
+  event.id=id();const finding=analyze(event,recent,intel,baseline);recent.push(event);baseline.push(event);
   statements.push(db().prepare('INSERT INTO events (id,owner,received_at,timestamp,source,host,user,action,outcome,src_ip,dst_ip,process,command,message,raw,sample,risk,severity,techniques,evidence,idempotency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(event.id,owner,now(),event.timestamp,event.source,event.host,event.user,event.action,event.outcome,event.src_ip,event.dst_ip,event.process,event.command,event.message,JSON.stringify(event.raw),event.sample?1:0,finding.risk,finding.severity,JSON.stringify(finding.techniques),JSON.stringify(finding.evidence),event.idempotency||null));
   if(finding.risk>=55){alertCount++;statements.push(db().prepare('INSERT INTO alerts (id,owner,event_id,created_at,title,severity,risk,status,evidence,techniques,summary) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(id(),owner,event.id,now(),finding.title,finding.severity,finding.risk,'open',JSON.stringify(finding.evidence),JSON.stringify(finding.techniques),finding.summary));}
   results.push({id:event.id,risk:finding.risk,severity:finding.severity});

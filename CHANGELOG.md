@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added per-account and per-host behaviour baselines: unusual hours, unfamiliar hosts and first-seen processes, with a cold-start minimum and evidence that stays below the alert threshold on its own.
+
 ## Community launch
 
 - Published the original dashboard and detection engine with a browser-only sample database and a persistent loopback lab.

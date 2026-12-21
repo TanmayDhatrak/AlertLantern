@@ -3,6 +3,7 @@ import { rules } from "./rules";
 import { eventFields, ruleField } from "./event-fields";
 import { contextSignals, indicatorSignals } from "./context-signals";
 import { flowSignal } from "./flow-model";
+import { behaviorSignals, type BaselineHistory } from "./behavior";
 import model from "../data/baseline-model.json" with { type: "json" };
 const secretKey = /password|passwd|secret|authorization|api[_-]?key|access[_-]?token|cookie|private[_-]?key/i;
 export function redactString(s: string): string {
@@ -72,7 +73,7 @@ export function baselineScore(event:SecurityEvent){
   return {score:known.length?1/(1+Math.exp(Math.max(-30,Math.min(30,benign-malicious)))):.5,known:known.length};
 }
 export function severityFor(risk:number){return risk>=90?'critical':risk>=75?'high':risk>=55?'medium':risk>=30?'low':'info';}
-export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicators:Indicator[]=[]):Finding {
+export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicators:Indicator[]=[], baseline:BaselineHistory[]=[]):Finding {
   const evidence:Evidence[]=[];
   for(const rule of rules)if(matchesRule(event,rule))evidence.push({engine:'rules',title:rule.title,detail:rule.description,score:rule.score,technique:rule.technique});
   const flaggedProcess = event.action === "process" && evidence.length > 0;
@@ -85,7 +86,8 @@ export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicato
   if(ml.score>=.97&&ml.known>=3)evidence.push({engine:'ml',title:'Suspicious language baseline',detail:'Synthetic-trained text model score '+ml.score.toFixed(3)+'. Uncalibrated and not independently validated.',score:60});
   const flow = flowSignal(event);
   if (flow) evidence.push(flow);
-  evidence.push(...contextSignals(event, recent, flaggedProcess), ...indicatorSignals(event, indicators));
+  evidence.push(...contextSignals(event, recent, flaggedProcess), ...indicatorSignals(event, indicators),
+    ...behaviorSignals(event, baseline));
   const engines=new Set(evidence.map(e=>e.engine));
   const risk=evidence.length?Math.min(99,Math.max(...evidence.map(e=>e.score))+(engines.size>1?3:0)):0;
   const techniques=[...new Set(evidence.flatMap(e=>e.technique?[e.technique]:[]))];
