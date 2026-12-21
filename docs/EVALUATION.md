@@ -49,6 +49,8 @@ The text model in `data/baseline-model.json` uses multinomial Naive Bayes over l
 Functional tests establish none of these targets. The optional model adapter has a 12-second request timeout. Measure complete investigation latency separately.
 
 ## Independent evaluation procedure
+The [evaluation plan](EVALUATION-PLAN.md) turns these steps into concrete data requirements, partitions, metrics, sample sizes and harness work. It has not been run.
+
 1. Define the exact task and allowed telemetry. Security-event text and CIC network-flow classification are different tasks.
 2. Obtain datasets with usage rights, provenance, attack labels, and representative benign data. Record capture times, environments, data source identifiers, and label uncertainty.
 3. Split by independent environment, host, campaign and/or capture period before preprocessing. Prevent duplicate and near-duplicate source events across splits. Keep a final untouched test set.

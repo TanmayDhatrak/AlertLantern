@@ -4,7 +4,7 @@ The interactive lab supports alert triage, case work and offline recovery. These
 
 ## Engineering
 
-- Compare stronger flow and text classifiers against held-out, independently labeled observations. Report recall and false positives alongside precision.
+- Compare stronger flow and text classifiers against held-out, independently labeled observations. Report recall and false positives alongside precision. Follow the [evaluation plan](docs/EVALUATION-PLAN.md), starting with its offline harness work.
 - Establish per-user and per-host behavioral baselines with explainable deviations and normal-history controls.
 - Group related events across longer windows while keeping unrelated accounts separate.
 - Track indicator provenance, expiry and safe refresh with a last-known-good feed.
