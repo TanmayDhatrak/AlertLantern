@@ -4,14 +4,16 @@ import {ArrowLeft,ArrowUpRight,ChevronRight,Download,Eye,FolderOpen,Globe,Link2,
 import {Badge,download,date,type Row} from './widgets';
 import {Pagination} from './analytics';
 import {api,parameters,type Detail,type Filters,type PanelActions,type Scope} from './workspace';
+import {entryLabel} from './drawer-history';
 
 type Actions=PanelActions & {
  detail:Detail; settings:Row|null; modalOpen:boolean;
  close:()=>void; back?:()=>void; update:(data:Row)=>void; show:(next:Detail)=>void;
+ trail?:Detail[]; jump?:(index:number)=>void;
  explore:(filters:Filters,scope?:Scope)=>void; createCase:()=>void;
 };
 export function EvidenceDrawer(props:Actions){
- const {detail:{kind,data:selected},close,back,modalOpen}=props;
+ const {detail:{kind,data:selected},close,back,modalOpen,trail=[],jump}=props;
  const panel=useRef<HTMLElement>(null);
  const closeRef=useRef(close);
  useEffect(()=>{closeRef.current=close;},[close]);
@@ -41,6 +43,12 @@ export function EvidenceDrawer(props:Actions){
     <span className="eyebrow">{kind.toUpperCase()} / EVIDENCE WORKSPACE</span>
     <button className="icon-button" aria-label="Close details" onClick={close}><X size={20}/></button>
    </div>
+   {trail.length>1&&jump&&<nav className="drawer-trail" aria-label="Drawer history">
+    <ol>{trail.map((entry,i)=><li key={entry.kind+entry.data.id}>
+     {i<trail.length-1?<button className="text-button" onClick={()=>jump(i)}>{entryLabel(entry)}</button>
+      :<span aria-current="page">{entryLabel(entry)}</span>}
+    </li>)}</ol>
+   </nav>}
    <div className="drawer-content"><div className="detail-badges"><Badge value={selected.severity}/>{selected.status&&<Badge value={selected.status}/>} {!!selected.sample&&<span className="label">SAMPLE</span>}</div><h2>{selected.title||selected.message}</h2><div className="mono muted detail-id">{selected.id}</div>{kind!=='case'&&<><div className="detail-facts">{[['Host',selected.host],['Account',selected.user||'unknown'],['Source IP',selected.src_ip||'unknown'],['Source',selected.source],['Risk score',`${selected.risk}/100`],['Time',date(selected.event_timestamp||selected.timestamp||selected.created_at)]].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div><div className="technique-tags">{selected.techniques?.map((t:string)=><a key={t} target="_blank" rel="noreferrer" href={`https://attack.mitre.org/techniques/${t.replace('.','/')}/`}>{t}<ArrowUpRight size={12}/></a>)}</div><h3>Detection evidence</h3><div className="evidence-list">{selected.evidence?.length?selected.evidence.map((e:Row,i:number)=><div className="evidence-item" key={i}><Shield size={18}/><div><small>{e.engine.toUpperCase()}</small><strong>{e.title}</strong><p>{e.detail}</p></div></div>):<p className="padded muted">No configured detection matched. This does not establish safety.</p>}</div></>}
     {kind==='event'&&<><h3>Normalized log</h3><pre className="code-block">{JSON.stringify(selected.raw,null,2)}</pre>{selected.command&&<><h3>Command evidence</h3><pre className="code-block">{selected.command}</pre></>}</>}
    {kind==='alert'&&<AlertReview {...props}/>}
@@ -150,9 +158,67 @@ function Analyst({review,settings,role,busy,run}:{review:Row;settings:Row|null;r
  </div>;
 }
 
+const relation=(edge:Row)=>(edge.reasons as Row[]).map(r=>(r.type==='host'?'shared host ':'shared account ')+r.value).join(' and ');
+function gap(minutes:number){
+ if(minutes<60)return minutes+' min';
+ const h=Math.floor(minutes/60),m=minutes%60;
+ return h<48?h+' h'+(m?' '+m+' min':''):Math.round(h/24)+' days';
+}
+// Related alerts within the workspace and scope. Each related alert appears twice: as a numbered button
+// in the drawing and as the matching numbered list item. Hovering or focusing either highlights both.
+function AlertGraph({graph,current,open,busy}:{graph:Row;current:string;open:(kind:'alert',id:string)=>void;busy:boolean}){
+ const [active,setActive]=useState<string|null>(null);
+ const nodes:Row[]=graph.nodes||[],edges:Row[]=graph.edges||[];
+ const byId=new Map(nodes.map(n=>[n.id,n]));
+ const others=nodes.filter(n=>n.id!==current)
+  .sort((a,b)=>a.depth-b.depth||String(a.event_timestamp).localeCompare(String(b.event_timestamp)));
+ const number=new Map(others.map((n,i)=>[n.id,i+1]));
+ // The edge that reached each alert: from an alert one step closer to the current one.
+ const link=(id:string)=>edges.find(e=>(e.from===id||e.to===id)&&(byId.get(e.from===id?e.to:e.from)?.depth??9)<(byId.get(id)?.depth??0));
+ const placed=new Map<string,{x:number;y:number}>([[current,{x:50,y:50}]]);
+ for(const depth of [1,2]){
+  const ring=others.filter(n=>n.depth===depth);
+  ring.forEach((n,i)=>{const angle=-Math.PI/2+(i+(depth-1)*.5)/Math.max(1,ring.length)*Math.PI*2,r=depth===1?26:42;
+   placed.set(n.id,{x:50+r*Math.cos(angle),y:50+r*Math.sin(angle)});});
+ }
+ const describe=(n:Row)=>{
+  const edge=link(n.id),via=edge&&(edge.from===n.id?edge.to:edge.from),parent=via&&via!==current?byId.get(via):null;
+  return [date(n.event_timestamp),edge?relation(edge)+', '+gap(edge.gap_minutes)+' apart':'',parent?'via '+parent.title:''].filter(Boolean).join(' · ');
+ };
+ const hover=(id:string|null)=>({onMouseEnter:()=>setActive(id),onMouseLeave:()=>setActive(null),onFocus:()=>setActive(id),onBlur:()=>setActive(null)});
+ return <section className="alert-graph" aria-labelledby="alert-graph-title">
+  <h3 id="alert-graph-title">Related alert graph · {others.length}</h3>
+  {others.length?<>
+   <div className="alert-graph-map" role="group" aria-label="Related alert map. Each numbered button opens that alert.">
+    <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+     {edges.map(e=>{const a=placed.get(e.from),b=placed.get(e.to);if(!a||!b)return null;
+      const lit=active===e.from||active===e.to;
+      return <line key={e.from+e.to} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={lit?'is-active':''}/>;})}
+    </svg>
+    <span className="graph-node is-current" style={{left:'50%',top:'50%'}} aria-hidden="true" title="Current alert"/>
+    {others.map(n=>{const p=placed.get(n.id)!;return <button key={n.id} type="button" disabled={busy}
+      className={'graph-node '+String(n.severity||'')+(active===n.id?' is-active':'')} style={{left:p.x+'%',top:p.y+'%'}}
+      aria-label={'Alert '+number.get(n.id)+': '+n.title+', '+(n.severity||'unknown')+' severity, '+describe(n)}
+      title={n.title} {...hover(n.id)} onClick={()=>open('alert',n.id)}>{number.get(n.id)}</button>;})}
+   </div>
+   <ol className="linked-alerts" aria-label="Related alerts by shared host or account">
+    {others.map(n=><li key={n.id}><button className={'linked-item'+(active===n.id?' is-active':'')} disabled={busy}
+      {...hover(n.id)} onClick={()=>open('alert',n.id)}>
+      <span className="graph-number" aria-hidden="true">{number.get(n.id)}</span>
+      <Badge value={n.severity}/>
+      <span>{n.title}<small>{describe(n)}</small></span>
+      <ChevronRight size={15}/>
+     </button></li>)}
+   </ol>
+  </>:<p className="panel-note">No other alert in this scope shares this host or account within {graph.limits?.hours} hours.</p>}
+  <p className="panel-note">Links use a shared host or account within {graph.limits?.hours} hours, up to {graph.limits?.depth} steps and {graph.limits?.max_nodes} alerts, in this {nodes[0]?.sample?'sample':'live'} scope only.
+   {graph.truncated?' More alerts matched than are shown.':''}{graph.unexpanded?.length?' Some alerts at the edge were not expanded further.':''} A shared identity alone does not prove one incident.</p>
+ </section>;
+}
+
 function AlertReview(props:Actions){
  const {detail:{data},act,busy,show,role,createCase,update,settings}=props;
- const [review,setReview]=useState<Row|null>(null);
+ const [review,setReview]=useState<Row|null>(null),[graph,setGraph]=useState<Row|null>(null);
  const writable=role!=='viewer';
  function open(kind:'event'|'alert'|'case',id:string){
    void act(async()=>show({kind,data:await api(kind+'s/'+id)}));
@@ -170,7 +236,10 @@ function AlertReview(props:Actions){
   <div className="drawer-actions">
     <button className="button primary" disabled={busy} onClick={()=>void run()}><Eye size={15}/>{review?'Refresh evidence':'Review evidence'}</button>
     <button className="button subtle" disabled={busy} onClick={()=>open('event',data.event_id)}><Search size={15}/>Inspect source event</button>
+    <button className="button subtle" disabled={busy} aria-expanded={!!graph} onClick={()=>void act(async()=>setGraph(await api('graph/'+data.id)))}>
+     <Link2 size={15}/>{graph?'Refresh related alerts':'Map related alerts'}</button>
   </div>
+  {graph&&<AlertGraph graph={graph} current={data.id} open={open} busy={busy}/>}
   {review&&<>
     <Analyst run={run} settings={settings} role={role} busy={busy} review={review}/>
     <Relationships detail={props.detail} explore={props.explore} review={review} open={open} busy={busy}/>

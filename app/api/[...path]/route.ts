@@ -11,6 +11,7 @@ import {
 import { ingest } from '@/lib/server/ingest';
 import { caseDetail, createCase, updateCase } from '@/lib/server/cases';
 import { list, overview, scopeFor, scopeSQL, joins, alertById, relatedEvidence, revisionStream } from '@/lib/server/queries';
+import { alertGraph } from '@/lib/server/graph';
 import { addIndicators, feedPreview } from '@/lib/server/intelligence';
 import { backup, dailySnapshot, retentionDays, snapshotStatus } from '@/lib/server/backup';
 import { report } from '@/lib/server/report';
@@ -61,6 +62,7 @@ async function read(request:Request,s:Session,path:string,p:URLSearchParams){
       tactics:catalog.tactics,techniques:catalog.techniques.map(t=>({...t,rules:rules.filter(r=>r.technique===t.id).map(r=>r.title),alerts:counts.get(t.id)||0})),rules});
   }
   const [kind,key]=path.split('/');
+  if(key&&kind==='graph')return json(await alertGraph(owner,key));
   if(key&&kind==='alerts')return json(await alertById(owner,key));
   if(key&&kind==='cases')return caseDetail(owner,key);
   if(key&&kind==='events'){

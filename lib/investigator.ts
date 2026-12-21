@@ -94,10 +94,12 @@ export function citations(p:Packet):Citation[] {
   const out:Citation[] = [{ref:'risk',label:'Risk '+p.risk+'/100'}];
   p.signals.forEach((title,i)=>out.push({ref:'signals['+i+']',label:title}));
   p.techniques.forEach((id,i)=>out.push({ref:'techniques['+i+']',label:id+' ('+techniques.get(id)+')'}));
-  const names:Record<keyof Packet['window'],string> = {events:'events in window', failedSignIns:'failed sign-ins',
-    successfulSignIns:'successful sign-ins', processes:'process events', relatedAlerts:'related alerts'};
-  for (const [key,label] of Object.entries(names) as [keyof Packet['window'],string][])
-    if (p.window[key]) out.push({ref:'window.'+key,label:p.window[key]+' '+label});
+  // Singular and plural forms, so a count of one reads "1 failed sign-in".
+  const names:Record<keyof Packet['window'],[string,string]> = {events:['event in window','events in window'],
+    failedSignIns:['failed sign-in','failed sign-ins'], successfulSignIns:['successful sign-in','successful sign-ins'],
+    processes:['process event','process events'], relatedAlerts:['related alert','related alerts']};
+  for (const [key,[one,many]] of Object.entries(names) as [keyof Packet['window'],[string,string]][])
+    if (p.window[key]) out.push({ref:'window.'+key,label:p.window[key]+' '+(p.window[key]===1?one:many)});
   return out;
 }
 

@@ -8,6 +8,7 @@
 - Indicators record their source and an optional expiry. Expired entries stop matching. A source refresh retires missing entries, leaves other sources unchanged and refuses a list that would retire more than half of the source's entries unless confirmed. Adds migration `0002_indicator_lifecycle`.
 - Added an [independent detection evaluation plan](docs/EVALUATION-PLAN.md) covering data requirements, leakage-safe partitions, interval-based pass rules, minimum sample sizes and engine ablation. No evaluation has been run.
 - Built the plan's offline harness: full-pipeline replay with warm-up rows, component ablation, Wilson and cluster-bootstrap intervals, per-family and prevalence-adjusted results, incident-linking metrics, and `scripts/evaluate-offline.mjs` for local runs with a manifest. The benchmark API keeps its default ten-minute pipeline and 500-fixture limit.
+- Added a related alert graph to the alert drawer. Numbered, keyboard-accessible nodes match a list that names the shared host or account and the time gap. A history trail returns to earlier alerts, and reopening an alert already in the history goes back to it. Citation counts of one now read in the singular.
 
 ## Community launch
 

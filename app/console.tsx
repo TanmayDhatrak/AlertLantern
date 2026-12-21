@@ -1,5 +1,6 @@
 'use client';
 import {useState,useEffect,useCallback,useRef} from 'react';
+import {jumpTo,pushEntry} from './drawer-history';
 import {ShieldCheck,LayoutDashboard,Activity,TriangleAlert,FolderOpen,Network,Globe,FileText,Settings,ChevronRight,Plus,ArrowUpRight,Download,X,RefreshCw,Search,Server,Copy,KeyRound,BookOpen,LogOut,Menu,Database,Shield,FlaskConical,Info,Link2,Trash2,Upload} from 'lucide-react';
 import {Badge,Empty,AlertTable,MiniSpark,Modal,ImportForm,Coverage,Documentation,download,date,type Row} from './widgets';
 import {FlowReport} from './flow-report';
@@ -176,8 +177,9 @@ export default function Console({user}:{user:{name:string;email:string}}){
  {selected&&kind&&<EvidenceDrawer key={selected.id} {...panelActions} detail={{kind,data:selected}} modalOpen={!!modal}
   settings={settings} explore={explore} close={()=>setDrawer([])}
   back={drawer.length>1?()=>setDrawer(s=>s.slice(0,-1)):undefined}
+  trail={drawer} jump={i=>setDrawer(s=>jumpTo(s,i))}
   createCase={()=>setModal('case')}
-  show={next=>setDrawer(s=>s.length?[...s.slice(-7),next]:s)}
+  show={next=>setDrawer(s=>pushEntry(s,next))}
   update={data=>setDrawer(items=>items.map(item=>item.data.id===data.id?{...item,data}:item))}/>}
  {modal==='feed'&&isOwner&&<IntelligenceImport {...panelActions} close={()=>setModal(null)}/>}
  {modal==='samples'&&isOwner&&<Modal title="Remove sample data?" onClose={()=>setModal(null)}>

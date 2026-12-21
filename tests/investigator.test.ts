@@ -206,3 +206,14 @@ test('behaviour and chain signals reach the analyst packet with their own review
   assert.deepEqual(result.basis[chain],['signals[0]']);
   assert.deepEqual(result.basis[habit],['signals[1]']);
 });
+
+test('citation counts use singular wording for one and plural otherwise',async()=>{
+  const one=await investigate(input,{},deny);
+  const labels=Object.fromEntries(one.citations.map(c=>[c.ref,c.label]));
+  assert.equal(labels['window.failedSignIns'],'1 failed sign-in');
+  assert.equal(labels['window.relatedAlerts'],'1 related alert');
+  assert.equal(labels['window.processes'],'1 process event');
+  assert.equal(labels['window.events'],'3 events in window');
+  const two=await investigate({...input,timeline:[...input.timeline,input.timeline[0]]},{},deny);
+  assert.equal(two.citations.find(c=>c.ref==='window.failedSignIns')!.label,'2 failed sign-ins');
+});
