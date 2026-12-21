@@ -21,10 +21,10 @@ jobs:
         with:
           python-version: '3.13'
       - run: npm ci
-      - run: python -m pip install --only-binary=:all: -r collector/requirements-lock.txt
+      - run: "python -m pip install --only-binary=:all: -r collector/requirements-lock.txt"
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      - run: npm run demo
       - run: node --test ops/lab.test.mjs
       - run: python -B -m unittest discover -s collector
       - run: python -B -m unittest discover -s ops
