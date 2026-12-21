@@ -13,7 +13,7 @@
 
 - Review and authorize the source before import. Redaction can miss sensitive details. Never paste secrets into notes or questions. Use [collector guidance](COLLECTOR.md) for offline checks. Keep real exports out of the source directory.
 - In **Event explorer**, search hosts, accounts, IP addresses, source and severity. Time phrases include `last hour` and `today` in UTC. Page through the results. The event export covers the current page.
-- In **Threat intelligence**, owners can paste reviewed indicators. A Feodo Tracker preview is available on deployments with outbound access. The local lab disables remote requests. Check the source and values before importing. The feed may be empty or unavailable. New indicators apply to future live intake.
+- In **Threat intelligence**, owners can paste reviewed indicators. A Feodo Tracker preview is available on deployments with outbound access. The local lab disables remote requests. Check the source and values before importing. The feed may be empty or unavailable. New indicators apply to future live intake. The watchlist shows active entries first. **Retired or expired** lists entries that no longer match, with the date they stopped and whether a source refresh retired them. They stay stored for audit and backups.
 - In **ATT&CK coverage**, distinguish configured rule mappings from validated detection coverage. In **Reports & evaluation**, review the selected data scope and dataset limitations. See [evaluation](EVALUATION.md) before interpreting performance.
 
 ## Settings and recovery

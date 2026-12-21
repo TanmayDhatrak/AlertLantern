@@ -128,3 +128,38 @@ test("expired and retired indicators stop matching new intake, and matches name 
   assert.ok((await evidence("feed-match-3")).includes("intelligence"), "unexpired indicator still matches");
   assert.ok((await evidence("feed-match-1")).includes("intelligence"), "earlier findings are not rewritten");
 });
+
+test("the watchlist labels each indicator active, expired or retired, matching what intake uses", async () => {
+  const { indicatorStatus } = await import("../lib/indicator-status");
+  const now = "2026-11-02T10:00:00.000Z";
+  assert.equal(indicatorStatus({ expires_at: null }, now), "active");
+  assert.equal(indicatorStatus({ expires_at: "2026-11-03T10:00:00.000Z", updated_at: "2026-11-02T09:00:00.000Z" }, now), "active");
+  assert.equal(indicatorStatus({ expires_at: now, updated_at: "2026-11-01T10:00:00.000Z" }, now), "expired", "expiry at the current instant has passed");
+  assert.equal(indicatorStatus({ expires_at: "2026-11-01T10:00:00.000Z", updated_at: "2026-11-01T10:00:00.000Z" }, now), "retired");
+  assert.equal(indicatorStatus({ expires_at: 5 as never }, now), "active", "a malformed value is not treated as retired");
+
+  const a = client("feed-status");
+  await a("intelligence/import", { text: list("192.0.2.60", "192.0.2.61", "192.0.2.62"), source: "Synthetic Feed S", note: "status list" });
+  await a("intelligence/import", { text: "192.0.2.63", source: "Synthetic Feed T", expires_days: 1 });
+  await a("intelligence", { type: "ip", value: "192.0.2.64", note: "manual" });
+  // The refresh drops one entry, which is retired rather than deleted.
+  const refreshed = await a("intelligence/import", { text: list("192.0.2.60", "192.0.2.61"), source: "Synthetic Feed S", refresh: true });
+  assert.equal(refreshed.body.retired, 1);
+  await run("UPDATE indicators SET expires_at=? WHERE owner=? AND value=?", "2000-01-01T00:00:00.000Z", "feed-status", "192.0.2.63");
+  const rows = byValue((await a("intelligence")).body.indicators);
+  assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([v, r]: [string, any]) => [v, r.status])), {
+    "192.0.2.60": "active", "192.0.2.61": "active", "192.0.2.62": "retired", "192.0.2.63": "expired", "192.0.2.64": "active" });
+  assert.equal(rows["192.0.2.62"].source, "Synthetic Feed S", "retired entries keep their source for audit");
+  // The label agrees with matching: only active entries produce intelligence evidence.
+  const event = (ip: string, key: string) => ({ timestamp: "2026-11-02T10:00:00.000Z", source: "network", action: "network",
+    host: "lab-host-01", user: "", dst_ip: ip, message: "synthetic connection " + key, idempotency_key: key });
+  await a("ingest", { events: Object.keys(rows).map((ip, i) => event(ip, "feed-status-" + i)) });
+  for (const [i, ip] of Object.keys(rows).entries()) {
+    const e = (await a("events?scope=live&q=feed-status-" + i)).body.events[0];
+    const engines = (typeof e.evidence === "string" ? JSON.parse(e.evidence) : e.evidence).map((x: any) => x.engine);
+    assert.equal(engines.includes("intelligence"), rows[ip].status === "active", ip + " is " + rows[ip].status);
+  }
+  // Re-adding a retired value through a later refresh makes it active again.
+  await a("intelligence/import", { text: list("192.0.2.60", "192.0.2.61", "192.0.2.62"), source: "Synthetic Feed S", refresh: true });
+  assert.equal(byValue((await a("intelligence")).body.indicators)["192.0.2.62"].status, "active");
+});

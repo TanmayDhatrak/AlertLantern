@@ -9,6 +9,7 @@ import './evaluation.test';
 import './flow.test';
 import './investigator.test';
 import './review-text.test';
+import './indicators-view.test';
 import './workspace.test';
 import assert from 'node:assert/strict';
 import {normalize,analyze,redact,parseCSV,matchesRule} from '../lib/engine';

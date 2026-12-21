@@ -285,3 +285,6 @@
 .investigation-summary .source-links .text-button{font:11px/1.4 Consolas,monospace;padding:3px 8px;text-align:left;border:1px solid var(--soft-border);border-radius:4px}
 .investigation-summary .source-links .text-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.indicator-views{margin:0 0 12px}
+.panel tr.is-inactive td{color:#8ea2b3}
+.panel tr.is-inactive td .subtext{display:block;font-size:11px}

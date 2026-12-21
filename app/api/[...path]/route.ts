@@ -13,6 +13,7 @@ import { caseDetail, createCase, updateCase } from '@/lib/server/cases';
 import { list, overview, scopeFor, scopeSQL, joins, alertById, relatedEvidence, revisionStream } from '@/lib/server/queries';
 import { alertGraph } from '@/lib/server/graph';
 import { addIndicators, feedPreview } from '@/lib/server/intelligence';
+import { withStatus } from '@/lib/indicator-status';
 import { backup, dailySnapshot, retentionDays, snapshotStatus } from '@/lib/server/backup';
 import { report } from '@/lib/server/report';
 
@@ -50,7 +51,7 @@ async function read(request:Request,s:Session,path:string,p:URLSearchParams){
   if(path==='backup'||path==='backup/latest')return backup(s,path==='backup/latest');
   if(path==='report')return report(owner,scope);
   if(path==='intelligence/preview')return feedPreview();
-  if(path==='intelligence')return json({indicators:await rows('SELECT id,value,type,note,created_at,source,expires_at,updated_at FROM indicators WHERE owner=? ORDER BY created_at DESC,value',owner)});
+  if(path==='intelligence')return json({indicators:withStatus(await rows('SELECT id,value,type,note,created_at,source,expires_at,updated_at FROM indicators WHERE owner=? ORDER BY created_at DESC,value',owner),now())});
   if(path==='benchmarks'){
     const history=await rows('SELECT * FROM benchmarks WHERE owner=? ORDER BY timestamp DESC LIMIT 30',owner);
     return json({benchmarks:history.map(b=>decode(b,['result']))});

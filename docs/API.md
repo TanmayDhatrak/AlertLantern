@@ -24,7 +24,7 @@ Use `scope=all` (default), `live` or `sample` on overview, events, alerts, cases
 | `/events/{id}`, `/alerts/{id}`, `/cases/{id}` | Event with redacted raw data, alert with evidence, or case with notes, tasks and linked alerts |
 | `/graph/{alertId}` | Alerts related to one alert by a shared host or account within 72 hours, in the same workspace and sample or live scope. Up to 2 steps, 10 neighbours per alert and 25 alerts. Edges list the shared values and the time gap. `truncated` and `unexpanded` show where the graph was cut short. Nodes carry no event text |
 | `/coverage` | ATT&CK catalog, rules and observed alert counts |
-| `/intelligence` | Workspace indicators |
+| `/intelligence` | Workspace indicators. Each has a `status`: `active`, `expired` (its expiry passed) or `retired` (missing from a later refresh of its source). Only active entries match new events. |
 | `/settings` | Role, engine configuration and retention. Owners also see token metadata and snapshot status |
 | `/audit` | Latest 200 entries, integrity status and verification counts |
 | `/benchmarks` | Latest 30 evaluations |

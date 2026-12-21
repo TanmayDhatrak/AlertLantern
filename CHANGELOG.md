@@ -10,6 +10,7 @@
 - Built the plan's offline harness: full-pipeline replay with warm-up rows, component ablation, Wilson and cluster-bootstrap intervals, per-family and prevalence-adjusted results, incident-linking metrics, and `scripts/evaluate-offline.mjs` for local runs with a manifest. The benchmark API keeps its default ten-minute pipeline and 500-fixture limit.
 - Added a related alert graph to the alert drawer. Numbered, keyboard-accessible nodes match a list that names the shared host or account and the time gap. A history trail returns to earlier alerts, and reopening an alert already in the history goes back to it. Citation counts of one now read in the singular.
 - The alert drawer explains in plain words how each answer was produced, and each suggested step links to the stored events or alerts behind its counts. Record IDs never reach a model.
+- The indicator watchlist separates active entries from retired or expired ones. Each inactive entry shows when it stopped matching and whether a source refresh retired it.
 
 ## Community launch
 
