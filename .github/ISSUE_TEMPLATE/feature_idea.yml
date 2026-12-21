@@ -1,0 +1,30 @@
+name: Feature idea
+description: Suggest a change to the analyst or contributor experience.
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A small example from the sample workspace is welcome. Keep real logs, account information, secrets and private links out of public issues.
+        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new).
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Current workflow
+      description: Who is doing what, and where do they get stuck?
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Suggested change
+      description: What is the smallest change that would make this easier?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How to verify it
+      description: Describe a result someone could check in the local lab with synthetic data.
+    validations:
+      required: true

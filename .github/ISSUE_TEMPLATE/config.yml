@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new
+    about: Send a confidential report to the maintainers instead of opening a public issue.

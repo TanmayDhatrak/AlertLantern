@@ -1,0 +1,35 @@
+name: Bug report
+description: Show us how to reproduce unexpected behavior in a local lab.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping us reproduce the problem. This issue is public. Use only sample data and omit credentials, private URLs, logs and personal details.
+        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new).
+  - type: input
+    id: environment
+    attributes:
+      label: Lab environment
+      description: Include the version or commit, operating system and relevant runtime or browser versions.
+      placeholder: "2.2.0, Windows 11, Node 22, local lab"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from a fresh local lab. Use the built-in samples or describe a small synthetic fixture.
+      placeholder: |
+        1. Load the sample dataset.
+        2. Open the alert queue.
+        3. Select a severity filter.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed results
+      description: What did you expect, what actually happened and how often does it occur?
+    validations:
+      required: true

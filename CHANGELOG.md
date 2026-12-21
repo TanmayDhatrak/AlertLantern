@@ -1,0 +1,26 @@
+# Changelog
+
+## 2.2.0 · December 2026
+- Tested four network flow strategies across nine held-out attack families. The deployed classifier remains advisory.
+- Verified recovery and queue replay after an excessive retry delay. Fixed snapshot lookup when the upload finishes after midnight UTC.
+- Scoped the dashboard to sample or live events, added chart drill-downs, server-sent updates and paginated search.
+- Added case checklists, multiple linked alerts, related evidence timelines, interactive analyst questions and review-only model routing.
+- Added team role enforcement, per-actor request limits, audit signatures, backup export and restoration tools, validated indicator imports and a containerized lab option.
+- Collector retries now honour the server's `Retry-After` delay for HTTP 429 and 503, stop safely when the delay exceeds 60 seconds, and keep the existing backoff for missing or malformed headers.
+
+## 2.1.0 · December 2026
+- Added offline Windows validation, reviewed file checks and a persistent collector retry queue. No new service starts automatically.
+- Separated sample context from live evidence and exposed held-out network results under Reports & evaluation.
+
+- Added sequence-aware evaluation, indicator fixtures, MITRE mapping metrics and an advisory UNSW-NB15 network-flow classifier.
+- Integrated 19 curated detection rules, structured event adapters and stricter identity matching in related login events.
+
+
+## 2.0.0 — 2026-10-28
+- Implemented private authenticated SOC dashboard and durable user-scoped records.
+- Added normalized intake, JSON/JSONL/CSV import, redaction, replay protection, event evidence, and alert triage.
+- Added 10 curated rules, synthetic-trained text baseline, fixed-count anomaly signals, temporal login correlation, and managed indicator matching.
+- Synced official MITRE metadata and corrected retired log-tampering technique IDs.
+- Added evidence review, configured hosted-model adapter, linked investigations, notes, audit, exports, and functional evaluation history.
+- Added lightweight Python/FastAPI collector, Windows read-only export utility, automated tests, operator documentation, and durable project-memory files.
+- Adapted the proposed PostgreSQL/Redis infrastructure to the available private Worker/D1 hosting runtime, with explicit capability and accuracy limitations.

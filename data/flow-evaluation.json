@@ -1,0 +1,43 @@
+{
+  "dataset": "UNSW-NB15",
+  "sklearn": "1.6.1",
+  "numpy": "2.2.3",
+  "splits": {
+    "training": [
+      175341,
+      "bec7dd5ec88dc2a0ccc7a07879d338395ed7421750f675fd0339e07dfe0648fa"
+    ],
+    "testing": [
+      82332,
+      "734fe6642edf758f7c94d7d9149426b49d202fe8e7bf0bef47392489c3c0a559"
+    ]
+  },
+  "fit": 140231,
+  "calibration": 35110,
+  "threshold": 0.95,
+  "overlap": 8693,
+  "test": {
+    "n": 82332,
+    "tp": 39360,
+    "tn": 36308,
+    "fp": 692,
+    "fn": 5972,
+    "precision": 0.9827225,
+    "recall": 0.8682608,
+    "f1": 0.9219526,
+    "falsePositivesPer10k": 187.027027,
+    "brier": 0.0842682
+  },
+  "distinctUnseen": {
+    "n": 52582,
+    "tp": 13666,
+    "tn": 32992,
+    "fp": 647,
+    "fn": 5277,
+    "precision": 0.9547963,
+    "recall": 0.7214274,
+    "f1": 0.8218667,
+    "falsePositivesPer10k": 192.3362763,
+    "brier": 0.1160771
+  }
+}

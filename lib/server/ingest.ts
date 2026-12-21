@@ -1,0 +1,33 @@
+import {normalize,analyze} from '../engine';
+import {WINDOW_MS} from '../context-signals';
+import type {SecurityEvent, Indicator} from '../types';
+import {APIError,db,id,now,rows,sql,write,type Session} from './core';
+export async function ingest(session:Session,input:Record<string,unknown>[],sample=false){
+ const {owner}=session;
+ if(!input.length||input.length>100)throw new APIError(400,'Submit between 1 and 100 events per request.');
+ let events:SecurityEvent[];try{events=input.map(e=>{if(!e||typeof e!=='object'||Array.isArray(e))throw new Error('Events must be JSON objects.');return normalize(e,sample);});}catch(e){throw new APIError(400,(e as Error).message);}
+ if(!sample && events.some(e=>e.idempotency?.startsWith('sample-v1-')))throw new APIError(400,'The sample-v1- key prefix is reserved for sample data.');
+ events.sort((a,b)=>a.timestamp.localeCompare(b.timestamp));
+ const first=Date.parse(events[0].timestamp)-WINDOW_MS,last=events[events.length-1].timestamp;
+ const stored=await rows("SELECT id,timestamp,host,user,action,outcome,src_ip,sample FROM events WHERE owner=? AND action='authentication' AND sample=? AND timestamp>=? AND timestamp<=? ORDER BY timestamp DESC LIMIT 2500",owner,sample?1:0,new Date(first).toISOString(),last);
+ const recent:SecurityEvent[]=stored.map(r=>({...r,raw:{},sample:!!r.sample} as SecurityEvent));
+ const intel=sample?[]:await rows('SELECT value,type,note FROM indicators WHERE owner=?',owner) as Indicator[];
+ const keys=events.flatMap(e=>e.idempotency?[e.idempotency]:[]);const seen=new Set<string>();
+ for(let start=0;start<keys.length;start+=90){const chunk=keys.slice(start,start+90);const old=await rows(`SELECT idempotency FROM events WHERE owner=? AND idempotency IN (${chunk.map(()=>'?').join(',')})`,owner,...chunk);old.forEach(e=>seen.add(e.idempotency));}
+ const statements:D1PreparedStatement[]=[];const results:unknown[]=[];let alertCount=0,duplicates=0;
+ for(const event of events){if(event.idempotency&&seen.has(event.idempotency)){duplicates++;continue;}if(event.idempotency)seen.add(event.idempotency);
+  event.id=id();const finding=analyze(event,recent,intel);recent.push(event);
+  statements.push(db().prepare('INSERT INTO events (id,owner,received_at,timestamp,source,host,user,action,outcome,src_ip,dst_ip,process,command,message,raw,sample,risk,severity,techniques,evidence,idempotency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(event.id,owner,now(),event.timestamp,event.source,event.host,event.user,event.action,event.outcome,event.src_ip,event.dst_ip,event.process,event.command,event.message,JSON.stringify(event.raw),event.sample?1:0,finding.risk,finding.severity,JSON.stringify(finding.techniques),JSON.stringify(finding.evidence),event.idempotency||null));
+  if(finding.risk>=55){alertCount++;statements.push(db().prepare('INSERT INTO alerts (id,owner,event_id,created_at,title,severity,risk,status,evidence,techniques,summary) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(id(),owner,event.id,now(),finding.title,finding.severity,finding.risk,'open',JSON.stringify(finding.evidence),JSON.stringify(finding.techniques),finding.summary));}
+  results.push({id:event.id,risk:finding.risk,severity:finding.severity});
+ }
+ if(session.role==='collector')statements.push(sql('UPDATE api_tokens SET last_used=? WHERE owner=? AND id=? AND revoked=0',now(),owner,session.actor.slice(6)));
+ if(statements.length){
+   try{await write(session,sample?'samples.imported':'events.ingested',results.length+' events, '+alertCount+' alerts, '+duplicates+' duplicates.',statements);}
+   catch(e){
+     if(String(e).includes('UNIQUE constraint failed: events.owner, events.idempotency'))throw new APIError(409,'Another batch already wrote one of these event keys. Retry with the same keys.');
+     throw e;
+   }
+ }
+ return {ingested:results.length,alerts:alertCount,duplicates,events:results};
+}

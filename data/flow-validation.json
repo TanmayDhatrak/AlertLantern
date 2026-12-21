@@ -1,0 +1,657 @@
+{
+  "dataset": "UNSW-NB15 training partition only",
+  "trainingSha256": "bec7dd5ec88dc2a0ccc7a07879d338395ed7421750f675fd0339e07dfe0648fa",
+  "features": [
+    "dur",
+    "spkts",
+    "dpkts",
+    "sbytes",
+    "dbytes",
+    "sttl",
+    "dttl",
+    "sloss",
+    "dloss",
+    "sinpkt",
+    "dinpkt",
+    "sjit",
+    "djit",
+    "tcprtt",
+    "synack",
+    "ackdat",
+    "smean",
+    "dmean",
+    "ct_srv_src",
+    "ct_state_ttl",
+    "ct_dst_ltm",
+    "ct_src_dport_ltm",
+    "ct_dst_sport_ltm",
+    "ct_dst_src_ltm",
+    "ct_src_ltm",
+    "ct_srv_dst"
+  ],
+  "seed": 20261220,
+  "rows": 175341,
+  "featureGroups": 100648,
+  "versions": {
+    "python": "3.13.1",
+    "sklearn": "1.6.1",
+    "numpy": "2.2.3"
+  },
+  "design": {
+    "holdout": "one family + one benign bucket",
+    "identicalFeaturesAcrossPartitions": 0,
+    "referenceCutoff": 0.95,
+    "recallCutoff": 0.8,
+    "balancedCutoff": 0.95,
+    "policyMaxFPPer10000Benign": 5
+  },
+  "overall": {
+    "reference": {
+      "all": {
+        "n": 175341,
+        "tp": 84105,
+        "tn": 55653,
+        "fp": 347,
+        "fn": 35236,
+        "precision": 0.99589116,
+        "recall": 0.70474523,
+        "f1": 0.82539636,
+        "falsePositivesPer10000Benign": 61.96428571,
+        "macroFamilyRecall": 0.7120075
+      },
+      "distinctWithinFamily": {
+        "n": 105936,
+        "tp": 26219,
+        "tn": 51559,
+        "fp": 328,
+        "fn": 27830,
+        "precision": 0.98764455,
+        "recall": 0.48509686,
+        "f1": 0.65062782,
+        "falsePositivesPer10000Benign": 63.2142926
+      }
+    },
+    "recall": {
+      "all": {
+        "n": 175341,
+        "tp": 100070,
+        "tn": 54391,
+        "fp": 1609,
+        "fn": 19271,
+        "precision": 0.98417569,
+        "recall": 0.83852155,
+        "f1": 0.90552891,
+        "falsePositivesPer10000Benign": 287.32142857,
+        "macroFamilyRecall": 0.85774151
+      },
+      "distinctWithinFamily": {
+        "n": 105936,
+        "tp": 37334,
+        "tn": 50394,
+        "fp": 1493,
+        "fn": 16715,
+        "precision": 0.96154738,
+        "recall": 0.69074358,
+        "f1": 0.80395366,
+        "falsePositivesPer10000Benign": 287.74066722
+      }
+    },
+    "policy": {
+      "all": {
+        "n": 175341,
+        "tp": 10217,
+        "tn": 55972,
+        "fp": 28,
+        "fn": 109124,
+        "precision": 0.99726696,
+        "recall": 0.08561182,
+        "f1": 0.15768679,
+        "falsePositivesPer10000Benign": 5.0,
+        "macroFamilyRecall": 0.08033052
+      },
+      "distinctWithinFamily": {
+        "n": 105936,
+        "tp": 3695,
+        "tn": 51859,
+        "fp": 28,
+        "fn": 50354,
+        "precision": 0.99247918,
+        "recall": 0.06836389,
+        "f1": 0.12791664,
+        "falsePositivesPer10000Benign": 5.39634205
+      }
+    },
+    "balanced": {
+      "all": {
+        "n": 175341,
+        "tp": 63864,
+        "tn": 55593,
+        "fp": 407,
+        "fn": 55477,
+        "precision": 0.99366744,
+        "recall": 0.5351388,
+        "f1": 0.69564081,
+        "falsePositivesPer10000Benign": 72.67857143,
+        "macroFamilyRecall": 0.6017274
+      },
+      "distinctWithinFamily": {
+        "n": 105936,
+        "tp": 25083,
+        "tn": 51505,
+        "fp": 382,
+        "fn": 28966,
+        "precision": 0.98499902,
+        "recall": 0.46407889,
+        "f1": 0.63090776,
+        "falsePositivesPer10000Benign": 73.6215237
+      }
+    }
+  },
+  "folds": [
+    {
+      "family": "Analysis",
+      "fit": 91888,
+      "calibration": 21855,
+      "policyPartition": 28250,
+      "purged": 25120,
+      "policyBenign": 10162,
+      "policyFP": 5,
+      "policyCutoff": 0.9976256794149071,
+      "metrics": {
+        "reference": {
+          "n": 8228,
+          "tp": 1258,
+          "tn": 6189,
+          "fp": 39,
+          "fn": 742,
+          "precision": 0.96993061,
+          "recall": 0.629,
+          "f1": 0.76311799,
+          "falsePositivesPer10000Benign": 62.62042389
+        },
+        "recall": {
+          "n": 8228,
+          "tp": 1528,
+          "tn": 6041,
+          "fp": 187,
+          "fn": 472,
+          "precision": 0.8909621,
+          "recall": 0.764,
+          "f1": 0.82261104,
+          "falsePositivesPer10000Benign": 300.2569043
+        },
+        "policy": {
+          "n": 8228,
+          "tp": 60,
+          "tn": 6225,
+          "fp": 3,
+          "fn": 1940,
+          "precision": 0.95238095,
+          "recall": 0.03,
+          "f1": 0.05816772,
+          "falsePositivesPer10000Benign": 4.81695568
+        },
+        "balanced": {
+          "n": 8228,
+          "tp": 761,
+          "tn": 6187,
+          "fp": 41,
+          "fn": 1239,
+          "precision": 0.94887781,
+          "recall": 0.3805,
+          "f1": 0.54318344,
+          "falsePositivesPer10000Benign": 65.83172768
+        }
+      }
+    },
+    {
+      "family": "Backdoor",
+      "fit": 91923,
+      "calibration": 22024,
+      "policyPartition": 28086,
+      "purged": 25456,
+      "policyBenign": 10141,
+      "policyFP": 5,
+      "policyCutoff": 0.9965708321492152,
+      "metrics": {
+        "reference": {
+          "n": 7852,
+          "tp": 1619,
+          "tn": 6069,
+          "fp": 37,
+          "fn": 127,
+          "precision": 0.977657,
+          "recall": 0.92726231,
+          "f1": 0.95179306,
+          "falsePositivesPer10000Benign": 60.59613495
+        },
+        "recall": {
+          "n": 7852,
+          "tp": 1723,
+          "tn": 5911,
+          "fp": 195,
+          "fn": 23,
+          "precision": 0.8983316,
+          "recall": 0.98682703,
+          "f1": 0.94050218,
+          "falsePositivesPer10000Benign": 319.35800852
+        },
+        "policy": {
+          "n": 7852,
+          "tp": 154,
+          "tn": 6104,
+          "fp": 2,
+          "fn": 1592,
+          "precision": 0.98717949,
+          "recall": 0.0882016,
+          "f1": 0.16193481,
+          "falsePositivesPer10000Benign": 3.27546675
+        },
+        "balanced": {
+          "n": 7852,
+          "tp": 1079,
+          "tn": 6066,
+          "fp": 40,
+          "fn": 667,
+          "precision": 0.9642538,
+          "recall": 0.61798396,
+          "f1": 0.75322862,
+          "falsePositivesPer10000Benign": 65.50933508
+        }
+      }
+    },
+    {
+      "family": "DoS",
+      "fit": 88672,
+      "calibration": 21271,
+      "policyPartition": 27037,
+      "purged": 19709,
+      "policyBenign": 9890,
+      "policyFP": 4,
+      "policyCutoff": 0.9969749643824191,
+      "metrics": {
+        "reference": {
+          "n": 18652,
+          "tp": 9736,
+          "tn": 6348,
+          "fp": 40,
+          "fn": 2528,
+          "precision": 0.99590835,
+          "recall": 0.79386823,
+          "f1": 0.88348457,
+          "falsePositivesPer10000Benign": 62.61740764
+        },
+        "recall": {
+          "n": 18652,
+          "tp": 12028,
+          "tn": 6194,
+          "fp": 194,
+          "fn": 236,
+          "precision": 0.98412698,
+          "recall": 0.98075669,
+          "f1": 0.98243894,
+          "falsePositivesPer10000Benign": 303.69442705
+        },
+        "policy": {
+          "n": 18652,
+          "tp": 1057,
+          "tn": 6387,
+          "fp": 1,
+          "fn": 11207,
+          "precision": 0.99905482,
+          "recall": 0.08618721,
+          "f1": 0.15868488,
+          "falsePositivesPer10000Benign": 1.56543519
+        },
+        "balanced": {
+          "n": 18652,
+          "tp": 8555,
+          "tn": 6347,
+          "fp": 41,
+          "fn": 3709,
+          "precision": 0.99523034,
+          "recall": 0.69757012,
+          "f1": 0.82023011,
+          "falsePositivesPer10000Benign": 64.18284283
+        }
+      }
+    },
+    {
+      "family": "Exploits",
+      "fit": 77432,
+      "calibration": 18505,
+      "policyPartition": 23829,
+      "purged": 16132,
+      "policyBenign": 10143,
+      "policyFP": 5,
+      "policyCutoff": 0.9898933107196664,
+      "metrics": {
+        "reference": {
+          "n": 39443,
+          "tp": 23310,
+          "tn": 6019,
+          "fp": 31,
+          "fn": 10083,
+          "precision": 0.99867186,
+          "recall": 0.69805049,
+          "f1": 0.82172947,
+          "falsePositivesPer10000Benign": 51.23966942
+        },
+        "recall": {
+          "n": 39443,
+          "tp": 30947,
+          "tn": 5874,
+          "fp": 176,
+          "fn": 2446,
+          "precision": 0.99434502,
+          "recall": 0.92675112,
+          "f1": 0.95935892,
+          "falsePositivesPer10000Benign": 290.90909091
+        },
+        "policy": {
+          "n": 39443,
+          "tp": 3534,
+          "tn": 6049,
+          "fp": 1,
+          "fn": 29859,
+          "precision": 0.99971711,
+          "recall": 0.10583056,
+          "f1": 0.19139948,
+          "falsePositivesPer10000Benign": 1.65289256
+        },
+        "balanced": {
+          "n": 39443,
+          "tp": 19746,
+          "tn": 6008,
+          "fp": 42,
+          "fn": 13647,
+          "precision": 0.9978775,
+          "recall": 0.59132153,
+          "f1": 0.74259604,
+          "falsePositivesPer10000Benign": 69.4214876
+        }
+      }
+    },
+    {
+      "family": "Fuzzers",
+      "fit": 79651,
+      "calibration": 19114,
+      "policyPartition": 24216,
+      "purged": 27864,
+      "policyBenign": 10005,
+      "policyFP": 5,
+      "policyCutoff": 0.9980681797718312,
+      "metrics": {
+        "reference": {
+          "n": 24496,
+          "tp": 1567,
+          "tn": 6275,
+          "fp": 37,
+          "fn": 16617,
+          "precision": 0.97693267,
+          "recall": 0.08617466,
+          "f1": 0.15837882,
+          "falsePositivesPer10000Benign": 58.61850444
+        },
+        "recall": {
+          "n": 24496,
+          "tp": 2518,
+          "tn": 6239,
+          "fp": 73,
+          "fn": 15666,
+          "precision": 0.97182555,
+          "recall": 0.13847338,
+          "f1": 0.24240674,
+          "falsePositivesPer10000Benign": 115.65272497
+        },
+        "policy": {
+          "n": 24496,
+          "tp": 46,
+          "tn": 6306,
+          "fp": 6,
+          "fn": 18138,
+          "precision": 0.88461538,
+          "recall": 0.0025297,
+          "f1": 0.00504497,
+          "falsePositivesPer10000Benign": 9.50570342
+        },
+        "balanced": {
+          "n": 24496,
+          "tp": 1388,
+          "tn": 6275,
+          "fp": 37,
+          "fn": 16796,
+          "precision": 0.97403509,
+          "recall": 0.07633084,
+          "f1": 0.14156765,
+          "falsePositivesPer10000Benign": 58.61850444
+        }
+      }
+    },
+    {
+      "family": "Generic",
+      "fit": 77221,
+      "calibration": 18561,
+      "policyPartition": 25043,
+      "purged": 8276,
+      "policyBenign": 10117,
+      "policyFP": 5,
+      "policyCutoff": 0.9970499046409229,
+      "metrics": {
+        "reference": {
+          "n": 46240,
+          "tp": 39637,
+          "tn": 6198,
+          "fp": 42,
+          "fn": 363,
+          "precision": 0.99894151,
+          "recall": 0.990925,
+          "f1": 0.9949171,
+          "falsePositivesPer10000Benign": 67.30769231
+        },
+        "recall": {
+          "n": 46240,
+          "tp": 39976,
+          "tn": 6057,
+          "fp": 183,
+          "fn": 24,
+          "precision": 0.99544311,
+          "recall": 0.9994,
+          "f1": 0.99741763,
+          "falsePositivesPer10000Benign": 293.26923077
+        },
+        "policy": {
+          "n": 46240,
+          "tp": 5153,
+          "tn": 6237,
+          "fp": 3,
+          "fn": 34847,
+          "precision": 0.99941815,
+          "recall": 0.128825,
+          "f1": 0.22823102,
+          "falsePositivesPer10000Benign": 4.80769231
+        },
+        "balanced": {
+          "n": 46240,
+          "tp": 24785,
+          "tn": 6192,
+          "fp": 48,
+          "fn": 15215,
+          "precision": 0.99806709,
+          "recall": 0.619625,
+          "f1": 0.76457977,
+          "falsePositivesPer10000Benign": 76.92307692
+        }
+      }
+    },
+    {
+      "family": "Reconnaissance",
+      "fit": 84962,
+      "calibration": 20221,
+      "policyPartition": 26284,
+      "purged": 27225,
+      "policyBenign": 10177,
+      "policyFP": 5,
+      "policyCutoff": 0.9979361064290083,
+      "metrics": {
+        "reference": {
+          "n": 16649,
+          "tp": 5918,
+          "tn": 6121,
+          "fp": 37,
+          "fn": 4573,
+          "precision": 0.99378673,
+          "recall": 0.56410256,
+          "f1": 0.71968868,
+          "falsePositivesPer10000Benign": 60.084443
+        },
+        "recall": {
+          "n": 16649,
+          "tp": 10118,
+          "tn": 5957,
+          "fp": 201,
+          "fn": 373,
+          "precision": 0.98052137,
+          "recall": 0.96444572,
+          "f1": 0.97241711,
+          "falsePositivesPer10000Benign": 326.40467684
+        },
+        "policy": {
+          "n": 16649,
+          "tp": 63,
+          "tn": 6154,
+          "fp": 4,
+          "fn": 10428,
+          "precision": 0.94029851,
+          "recall": 0.00600515,
+          "f1": 0.01193408,
+          "falsePositivesPer10000Benign": 6.49561546
+        },
+        "balanced": {
+          "n": 16649,
+          "tp": 6430,
+          "tn": 6125,
+          "fp": 33,
+          "fn": 4061,
+          "precision": 0.99489401,
+          "recall": 0.6129063,
+          "f1": 0.75852306,
+          "falsePositivesPer10000Benign": 53.58882754
+        }
+      }
+    },
+    {
+      "family": "Shellcode",
+      "fit": 107724,
+      "calibration": 25743,
+      "policyPartition": 34226,
+      "purged": 128,
+      "policyBenign": 10172,
+      "policyFP": 5,
+      "policyCutoff": 0.996494779320572,
+      "metrics": {
+        "reference": {
+          "n": 7520,
+          "tp": 945,
+          "tn": 6341,
+          "fp": 46,
+          "fn": 188,
+          "precision": 0.95358224,
+          "recall": 0.83406884,
+          "f1": 0.88983051,
+          "falsePositivesPer10000Benign": 72.02129325
+        },
+        "recall": {
+          "n": 7520,
+          "tp": 1104,
+          "tn": 6170,
+          "fp": 217,
+          "fn": 29,
+          "precision": 0.83573051,
+          "recall": 0.97440424,
+          "f1": 0.8997555,
+          "falsePositivesPer10000Benign": 339.75262251
+        },
+        "policy": {
+          "n": 7520,
+          "tp": 129,
+          "tn": 6382,
+          "fp": 5,
+          "fn": 1004,
+          "precision": 0.96268657,
+          "recall": 0.11385702,
+          "f1": 0.20363062,
+          "falsePositivesPer10000Benign": 7.82840144
+        },
+        "balanced": {
+          "n": 7520,
+          "tp": 998,
+          "tn": 6320,
+          "fp": 67,
+          "fn": 135,
+          "precision": 0.9370892,
+          "recall": 0.88084731,
+          "f1": 0.90809827,
+          "falsePositivesPer10000Benign": 104.9005793
+        }
+      }
+    },
+    {
+      "family": "Worms",
+      "fit": 108550,
+      "calibration": 25932,
+      "policyPartition": 34450,
+      "purged": 148,
+      "policyBenign": 10213,
+      "policyFP": 5,
+      "policyCutoff": 0.9975107071109788,
+      "metrics": {
+        "reference": {
+          "n": 6261,
+          "tp": 115,
+          "tn": 6093,
+          "fp": 38,
+          "fn": 15,
+          "precision": 0.75163399,
+          "recall": 0.88461538,
+          "f1": 0.81272085,
+          "falsePositivesPer10000Benign": 61.98010113
+        },
+        "recall": {
+          "n": 6261,
+          "tp": 128,
+          "tn": 5948,
+          "fp": 183,
+          "fn": 2,
+          "precision": 0.41157556,
+          "recall": 0.98461538,
+          "f1": 0.58049887,
+          "falsePositivesPer10000Benign": 298.48311858
+        },
+        "policy": {
+          "n": 6261,
+          "tp": 21,
+          "tn": 6128,
+          "fp": 3,
+          "fn": 109,
+          "precision": 0.875,
+          "recall": 0.16153846,
+          "f1": 0.27272727,
+          "falsePositivesPer10000Benign": 4.89316588
+        },
+        "balanced": {
+          "n": 6261,
+          "tp": 122,
+          "tn": 6073,
+          "fp": 58,
+          "fn": 8,
+          "precision": 0.67777778,
+          "recall": 0.93846154,
+          "f1": 0.78709677,
+          "falsePositivesPer10000Benign": 94.60120698
+        }
+      }
+    }
+  ],
+  "scope": "Internal cross-family evaluation of fresh models. No independent environment, deployment change or test-split evaluation."
+}

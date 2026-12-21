@@ -1,0 +1,36 @@
+name: opensoc-local
+services:
+  dashboard:
+    build:
+      context: .
+      target: lab
+    init: true
+    ports:
+      - "127.0.0.1:8789:8789"
+    secrets:
+      - lab_password
+    volumes:
+      - lab-data:/var/lib/opensoc
+    environment:
+      LAB_BACKUP_HOURS: "${LAB_BACKUP_HOURS:-0}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+  collector:
+    profiles: ["tools"]
+    build:
+      context: .
+      target: collector
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: ["ALL"]
+    read_only: true
+secrets:
+  lab_password:
+    file: ./.sites-runtime/lab-password
+volumes:
+  lab-data: {}

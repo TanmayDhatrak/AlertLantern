@@ -1,0 +1,17 @@
+OpenSOC-AI Community
+Copyright 2026 OpenSOC-AI contributors
+
+Original project code is distributed under the Apache License, Version 2.0.
+Third-party materials retain their own licenses and attribution.
+
+The Sites Vite plugin in scripts/vite is provided under the MIT License.
+See scripts/vite/sites-vite-plugin.LICENSE for its copyright notice and terms.
+The bundled shadcn stylesheet is covered by vendor/shadcn-tailwind-4.13.0.LICENSE.md.
+The ATT&CK catalog is derived from MITRE enterprise data. See
+data/mitre-catalog.LICENSE.txt for the original notice and license.
+The project has no endorsement from MITRE.
+
+The optional flow classifier was trained on UNSW-NB15. The source dataset
+is excluded from this distribution. Dataset access and use are governed by
+its provider. See docs/FLOW-MODEL.md for provenance and citations.
+Model downloads for optional local ranking are separate from this repository.

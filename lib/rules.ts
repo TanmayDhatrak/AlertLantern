@@ -1,0 +1,112 @@
+import type { Rule } from "./types";
+
+export const rules: Rule[] = [
+  { id:"721e73c0-90c2-4e3f-a521-b962c0f60481",title:"Encoded PowerShell execution",logsource:{category:"process",product:"windows"},detection:{selection:{"command|contains":["-encodedcommand","-enc ","-e "] ,"process|contains":"powershell"},condition:"selection"},level:"high",score:85,technique:"T1059.001",description:"PowerShell started with an encoded command argument.",remediation:"Review the decoded command in an isolated tool and verify the parent process and initiating account."},
+  { id:"361d54a9-62a0-491a-8665-b2cc63684860",title:"Credential access tool observed",logsource:{category:"process"},detection:{selection:{"command|contains":["sekurlsa::","lsadump::","mimikatz"]},condition:"selection"},level:"critical",score:96,technique:"T1003",description:"Command text references credential dumping functionality.",remediation:"Verify tool execution and authorization, preserve process evidence, and consider credential rotation after analyst review."},
+  { id:"f844c295-9265-4a58-adb5-62f775835528",title:"Windows audit log cleared",logsource:{product:"windows"},detection:{selection:{"message|contains":["event id 1102","audit log was cleared","wevtutil cl security"]},condition:"selection"},level:"high",score:88,technique:"T1685.005",description:"Security audit log clearing may remove investigation evidence.",remediation:"Check central log copies, identify the initiating account, and confirm approved maintenance."},
+  { id:"993768bf-fc07-4541-8df8-4b1d1fa63f62",title:"Suspicious scheduled task command",logsource:{category:"process",product:"windows"},detection:{selection:{"command|contains|all":["schtasks","/create"]},condition:"selection"},level:"medium",score:65,technique:"T1053.005",description:"A scheduled task was created through the command line; legitimate administration is possible.",remediation:"Review task action, schedule, author, and change-management authorization."},
+  { id:"79cbdc6d-18ab-4c63-b71f-dbf058ef880f",title:"Download piped into a shell",logsource:{category:"process",product:"linux"},detection:{selection:{"command|contains":["| bash","| sh","|/bin/sh","| /bin/bash"]},condition:"selection"},level:"high",score:82,technique:"T1059.004",description:"Command output is executed by a Unix shell without a review step.",remediation:"Inspect the downloaded content and destination, and check whether the activity was approved."},
+  { id:"78973902-f073-429e-8e2a-d9e6e5604472",title:"Shadow copy deletion",logsource:{category:"process",product:"windows"},detection:{selection:{"command|contains|all":["vssadmin","delete","shadows"]},condition:"selection"},level:"critical",score:95,technique:"T1490",description:"Deletion of volume shadow copies can inhibit recovery.",remediation:"Confirm maintenance authorization, preserve evidence, and review backup integrity before taking action."},
+  { id:"cc059942-c26a-4db5-b872-607116bcead1",title:"Remote service execution",logsource:{category:"process",product:"windows"},detection:{selection:{"command|contains":["psexec ","psexec.exe","wmic /node:"]},condition:"selection"},level:"high",score:78,technique:"T1021",description:"Remote execution tooling observed; check whether it is authorized.",remediation:"Validate source and destination hosts, account privileges, and administrative change records."},
+  { id:"80018813-bd14-4d91-a364-b4f13eb7dd86",title:"Suspicious SSH authorized key modification",logsource:{category:"process",product:"linux"},detection:{selection:{"command|contains|all":["authorized_keys",">>"]},condition:"selection"},level:"high",score:80,technique:"T1098.004",description:"A command appends data to an SSH authorized_keys file.",remediation:"Review the key fingerprint, account owner, file permissions, and approved access requests."},
+  { id:"29e414d0-d5da-4689-ac75-6ce0c5908208",title:"Cloud audit logging disabled",logsource:{product:"cloud"},detection:{selection:{"message|contains":["stoplogging","delete-trail","deletetrail"]},filter:{outcome:"failure"},condition:"selection and not filter"},level:"critical",score:92,technique:"T1685.002",description:"Cloud audit trail activity may reduce logging visibility.",remediation:"Verify change authorization and review independent control-plane logs."},
+  {
+    id: "50bad36a-9350-48e7-b2dc-bc1c819b3827", title: "Network sensor reports a web application exploit attempt",
+    logsource: { category: "network" },
+    detection: { selection: { outcome: "alert", "alert.category": "Web Application Attack", "message|contains": ["exploit", "injection"] }, condition: "selection" },
+    level: "high", score: 75, technique: "T1190",
+    description: "A web application signature references exploitation. Confirm whether the service is public and whether the attempt succeeded.",
+    remediation: "Review the signature and application logs for the affected service before confirming exploitation.",
+  },
+  {
+    id: "3f02b2e8-2f97-4321-a7bc-4b66b06792ea", title: "Member added to a privileged Windows group",
+    logsource: { product: "windows" },
+    detection: { selection: { event_id: [4728, 4732, 4756], "TargetSid|endswith": ["-544", "-512", "-519"] }, condition: "selection" },
+    level: "high", score: 84, technique: "T1098.007",
+    description: "A Windows security event reports a membership change to an administrative group.",
+    remediation: "Confirm who approved the membership change and review subsequent logins for the added account.",
+  },
+  {
+    id: "508476f8-2c8e-4ef4-9890-8a8884f50941", title: "Service installed from a user-writable location",
+    logsource: { product: "windows" },
+    detection: {
+      selection: { event_id: 7045, "ImagePath|contains": ["\\temp\\", "\\users\\public\\", "\\appdata\\"] },
+      selection_alt: { event_id: 4697, "ServiceFileName|contains": ["\\temp\\", "\\users\\public\\", "\\appdata\\"] },
+      condition: "selection or selection_alt",
+    },
+    level: "high", score: 80, technique: "T1543.003",
+    description: "A newly installed Windows service references a path commonly writable by a user.",
+    remediation: "Review the service account, path permissions, publisher and approved installation records.",
+  },
+  {
+    id: "ba2d2141-9383-4dac-8ede-a9022a23e303", title: "Real-time antivirus protection turned off",
+    logsource: { product: "windows" },
+    detection: { selection: { event_id: 5001, "provider|contains": "Windows Defender" }, condition: "selection" },
+    level: "high", score: 84, technique: "T1685",
+    description: "The Windows Defender provider reported that real-time protection was disabled.",
+    remediation: "Verify the endpoint protection state and check for an approved policy or product transition.",
+  },
+  {
+    id: "b05a2ad0-d3d3-490a-abf8-9e89c7a9cead", title: "WMI event subscription binding registered",
+    logsource: { product: "windows" },
+    detection: { selection: { event_id: 21, "provider|contains": "sysmon" }, condition: "selection" },
+    level: "medium", score: 68, technique: "T1546.003",
+    description: "Sysmon reported a new link between an event filter and a WMI consumer.",
+    remediation: "Review the linked consumer and its owner against approved management software.",
+  },
+  {
+    id: "fa21aa3c-536d-433c-bc38-a6de458e44cc", title: "Cloud account MFA device removed or disabled",
+    logsource: { product: "cloud" },
+    detection: {
+      selection: { eventSource: "iam.amazonaws.com", eventName: ["DeactivateMFADevice", "DeleteVirtualMFADevice"] },
+      filter: { outcome: "failure" }, condition: "selection and not filter",
+    },
+    level: "high", score: 80, technique: "T1556.006",
+    description: "An IAM MFA device change was recorded without a reported API failure.",
+    remediation: "Check the caller, approved device replacement and recent account activity.",
+  },
+  {
+    id: "7f7b9938-44e9-4397-a2b2-df8a197c39a6", title: "Cloud administrator policy attached",
+    logsource: { product: "cloud" },
+    detection: {
+      selection: { eventSource: "iam.amazonaws.com", eventName: ["AttachRolePolicy", "AttachUserPolicy", "AttachGroupPolicy"], "requestParameters.policyArn|endswith": ":policy/AdministratorAccess" },
+      filter: { outcome: "failure" }, condition: "selection and not filter",
+    },
+    level: "high", score: 85, technique: "T1098.003",
+    description: "An administrator policy attachment was recorded without an API failure.",
+    remediation: "Check whether the identity needs administrator access and inspect the associated change approval.",
+  },
+  {
+    id: "b75e82d1-005e-4775-a82c-c67d506064cc", title: "Root principal created a cloud access key",
+    logsource: { product: "cloud" },
+    detection: {
+      selection: { eventSource: "iam.amazonaws.com", eventName: "CreateAccessKey", "userIdentity.type": "Root" },
+      filter: { outcome: "failure" }, condition: "selection and not filter",
+    },
+    level: "critical", score: 90, technique: "T1098.001",
+    description: "A cloud root principal requested new persistent credentials without a recorded API failure.",
+    remediation: "Confirm who used the root account and review the affected key with the cloud owner.",
+  },
+  {
+    id: "2467fbfd-4447-4af7-8b8d-c47129788804", title: "Linux audit service stopped",
+    logsource: { product: "linux", category: "process" },
+    detection: {
+      selection: { "process|endswith": "systemctl", "command|contains|all": [" stop ", "auditd"] },
+      selection_alt: { "process|endswith": "service", "command|contains": " auditd stop" },
+      condition: "selection or selection_alt",
+    },
+    level: "high", score: 79, technique: "T1685.004",
+    description: "An audit service stop request was observed. The process event alone cannot establish success.",
+    remediation: "Verify audit collection, maintenance records and independent copies of recent logs.",
+  },
+  {
+    id: "321e510a-6e1b-4afc-9bd5-d861122dd3fb", title: "Enabled system service from a temporary directory",
+    logsource: { product: "linux", category: "process" },
+    detection: { selection: { "process|endswith": "systemctl", "command|contains|all": [" enable ", "/tmp/", ".service"] }, condition: "selection" },
+    level: "high", score: 80, technique: "T1543.002",
+    description: "A systemd enable request referenced a temporary service definition.",
+    remediation: "Check the unit definition, file owner, target host and installation change records.",
+  },
+];
+
+export const ruleRemediation = (techniques: string[]) => [...new Set(rules.filter(r=>techniques.includes(r.technique)).map(r=>r.remediation))];

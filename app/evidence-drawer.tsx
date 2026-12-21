@@ -1,0 +1,269 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import {ArrowLeft,ArrowUpRight,ChevronRight,Download,Eye,FolderOpen,Globe,Link2,Plus,Search,Send,Server,Shield,UserRound,X} from 'lucide-react';
+import {Badge,download,date,type Row} from './widgets';
+import {Pagination} from './analytics';
+import {api,parameters,type Detail,type Filters,type PanelActions,type Scope} from './workspace';
+
+type Actions=PanelActions & {
+ detail:Detail; settings:Row|null; modalOpen:boolean;
+ close:()=>void; back?:()=>void; update:(data:Row)=>void; show:(next:Detail)=>void;
+ explore:(filters:Filters,scope?:Scope)=>void; createCase:()=>void;
+};
+export function EvidenceDrawer(props:Actions){
+ const {detail:{kind,data:selected},close,back,modalOpen}=props;
+ const panel=useRef<HTMLElement>(null);
+ const closeRef=useRef(close);
+ useEffect(()=>{closeRef.current=close;},[close]);
+ useEffect(()=>{
+  const previous=document.activeElement as HTMLElement;
+  panel.current?.focus();
+  return ()=>{previous?.focus({preventScroll:true});};
+ },[]);
+ useEffect(()=>{
+  if(modalOpen)return;
+  function onKey(e:KeyboardEvent){
+   if(e.key==='Escape'){closeRef.current();return;}
+   if(e.key!=='Tab')return;
+   const focusable=panel.current?.querySelectorAll<HTMLElement>('button:enabled,input:enabled,textarea:enabled,select:enabled,a[href],summary');
+   if(!focusable?.length)return;
+   const start=focusable[0],end=focusable[focusable.length-1];
+   if(e.shiftKey&&(document.activeElement===start||document.activeElement===panel.current)){e.preventDefault();end.focus();}
+   else if(!e.shiftKey&&document.activeElement===end){e.preventDefault();start.focus();}
+  }
+  document.addEventListener('keydown',onKey);
+  return()=>document.removeEventListener('keydown',onKey);
+ },[modalOpen]);
+ return <div className="drawer-backdrop" onClick={close}>
+ <aside ref={panel} tabIndex={-1} className="drawer" aria-label={kind+' details'} role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}>
+   <div className="drawer-top">
+    {back?<button className="text-button" onClick={back}><ArrowLeft size={15}/>Back</button>:null}
+    <span className="eyebrow">{kind.toUpperCase()} / EVIDENCE WORKSPACE</span>
+    <button className="icon-button" aria-label="Close details" onClick={close}><X size={20}/></button>
+   </div>
+   <div className="drawer-content"><div className="detail-badges"><Badge value={selected.severity}/>{selected.status&&<Badge value={selected.status}/>} {!!selected.sample&&<span className="label">SAMPLE</span>}</div><h2>{selected.title||selected.message}</h2><div className="mono muted detail-id">{selected.id}</div>{kind!=='case'&&<><div className="detail-facts">{[['Host',selected.host],['Account',selected.user||'unknown'],['Source IP',selected.src_ip||'unknown'],['Source',selected.source],['Risk score',`${selected.risk}/100`],['Time',date(selected.event_timestamp||selected.timestamp||selected.created_at)]].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div><div className="technique-tags">{selected.techniques?.map((t:string)=><a key={t} target="_blank" rel="noreferrer" href={`https://attack.mitre.org/techniques/${t.replace('.','/')}/`}>{t}<ArrowUpRight size={12}/></a>)}</div><h3>Detection evidence</h3><div className="evidence-list">{selected.evidence?.length?selected.evidence.map((e:Row,i:number)=><div className="evidence-item" key={i}><Shield size={18}/><div><small>{e.engine.toUpperCase()}</small><strong>{e.title}</strong><p>{e.detail}</p></div></div>):<p className="padded muted">No configured detection matched. This does not establish safety.</p>}</div></>}
+    {kind==='event'&&<><h3>Normalized log</h3><pre className="code-block">{JSON.stringify(selected.raw,null,2)}</pre>{selected.command&&<><h3>Command evidence</h3><pre className="code-block">{selected.command}</pre></>}</>}
+   {kind==='alert'&&<AlertReview {...props}/>}
+   {kind==='case'&&<CaseActions {...props}/>}
+  </div>
+ </aside>
+ </div>;
+}
+
+function known(value:unknown){
+ return typeof value==='string'&&!['','-','unknown','null','none','?','n/a','undefined','0.0.0.0','::'].includes(value.trim().toLowerCase());
+}
+function Relationships({detail:{data},explore,review,open,busy}:Pick<Actions,'detail'|'explore'|'busy'>&{review:Row;open:(kind:'event'|'alert',id:string)=>void}){
+ const nodes=[
+   {name:'Host',key:'host',value:data.host,icon:Server},
+   {name:'Account',key:'user',value:data.user,icon:UserRound},
+   {name:'Source IP',key:'ip',value:data.src_ip,icon:Globe},
+ ].filter(node=>known(node.value));
+ const timeline:Row[]=review.timeline||[];
+ const related:Row[]=(review.related||[]).filter((item:Row)=>item.id!==data.id);
+ return <>
+  {!!nodes.length&&<>
+   <h3>Evidence relationships</h3>
+   <div className="signal-map">
+    <div className="signal-root"><Shield size={19}/><strong>Alert</strong><span>{data.id.slice(0,8)}</span></div>
+    <svg viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden="true">
+     {nodes.map((n,i)=><path key={n.key} d={'M0 50 C35 50,33 '+(i+.5)*100/nodes.length+',68 '+(i+.5)*100/nodes.length}
+        fill="none" stroke="#478b8c" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>)}
+    </svg>
+    <div className="signal-branches">{nodes.map(({name,key,value,icon:Icon})=>
+     <button key={key} onClick={()=>explore({[key]:value},data.sample?'sample':'live')} title={'Open events for '+value}>
+      <Icon size={15}/><span><small>{name}</small><strong>{value}</strong></span><ChevronRight size={13}/>
+     </button>)}</div>
+   </div>
+   <p className="panel-note">Select a node to find matching events. A shared identity alone does not prove a connection.</p>
+  </>}
+  {!!related.length&&<>
+   <h3>Related alerts · {related.length}</h3>
+   <div className="linked-alerts">{related.map(item=>
+     <button className="linked-item" key={item.id} disabled={busy} onClick={()=>open('alert',item.id)}>
+      <Badge value={item.severity}/><span>{item.title}<small>{item.host} · {date(item.event_timestamp||item.created_at)}</small></span>
+      <ChevronRight size={15}/>
+     </button>)}</div>
+  </>}
+  <h3>Evidence timeline · {timeline.length}</h3>
+  <ol className="event-timeline">{timeline.map((item,i)=>
+   <li key={item.id||i} className={item.id===data.event_id?'is-origin':''}>
+    <button disabled={busy||!item.id} onClick={()=>open('event',item.id)}>
+     <span><time>{date(item.timestamp)}</time> · {item.source} {item.id===data.event_id?' · Selected event':''}</span>
+     <strong>{item.title||item.action} {item.outcome&&item.outcome!=='unknown'?' · '+item.outcome:''}</strong>
+     <small>{item.message}</small>
+     {item.techniques?.length>0&&<small className="accent">{item.techniques.join(' · ')}</small>}
+    </button>
+    {item.alert_id&&item.alert_id!==data.id&&<button className="text-button" disabled={busy} onClick={()=>open('alert',item.alert_id)}>View alert <ChevronRight size={13}/></button>}
+   </li>)}</ol>
+ </>;
+}
+
+const modes:Record<string,string>={'evidence-summary':'Evidence summary','hosted-ai':'Hosted AI','local-ai':'Local AI'};
+function Analyst({review,settings,role,busy,run}:{review:Row;settings:Row|null;role:string;busy:boolean;run:(mode:string,question:string)=>Promise<boolean>}){
+ const [mode,setMode]=useState('evidence'),[question,setQuestion]=useState(''),[consent,setConsent]=useState(false);
+ const allow=role!=='viewer', external=mode==='hosted';
+ async function submit(){
+   const message=question.trim();
+   setConsent(false);
+   if(external)setMode('evidence');
+   if(await run(mode,message))setQuestion('');
+ }
+ return <div className="investigation-summary">
+  <span className="section-kicker"><span className="status-dot"/>{(modes[review.mode]||'Analysis').toUpperCase()}</span>
+  {!!review.asked&&<p className="asked"><strong>{review.asked}</strong></p>}
+  <p className="preserve-lines" aria-live="polite">{review.summary}</p>
+  {!!review.recommendations?.length&&<><h3>Suggested next steps</h3><ul>{review.recommendations.map((r:string,i:number)=><li key={i}>{r}</li>)}</ul></>}
+  <small>{review.notice}</small>
+  <form className="analyst-form" onSubmit={e=>{e.preventDefault();void submit();}}>
+   <label>Ask about this alert
+    <textarea value={question} maxLength={500} disabled={busy} onChange={e=>{setQuestion(e.target.value);setConsent(false);}} rows={2}
+      placeholder="Which evidence should I verify first?"/>
+   </label>
+   <div className="button-line">
+    <select value={mode} aria-label="Analysis mode" disabled={busy} onChange={e=>{setMode(e.target.value);setConsent(false);}}>
+     <option value="evidence">Evidence only</option>
+     {allow&&<><option value="auto">Auto · offline first</option>
+       <option value="local" disabled={!settings?.ai?.local}>Local AI{settings?.ai?.local?'':' · unavailable'}</option>
+       <option value="hosted" disabled={!settings?.ai?.hosted}>Hosted AI{settings?.ai?.hosted?'':' · unavailable'}</option></>}
+    </select>
+    <button type="submit" className="button primary" disabled={busy||!question.trim()||(external&&!consent)}><Send size={14}/>Ask</button>
+   </div>
+   {external?<label className="check-line"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/>
+    Send a predefined question topic and limited detection details to the configured hosted model for this analysis. Log text and question text stay out of the provider request.</label>:
+    <small>Answers use this alert. Automatic mode never sends evidence to the hosted provider.</small>}
+  </form>
+  {review.payload&&<details className="local-review">
+    <summary>Analyze on this computer</summary>
+    <p>Place the evidence file in the project directory. Run the offline analyzer, or use Ollama with an installed model.</p>
+    <pre className="code-block">node scripts/investigate-local.mjs evidence.json --offline</pre>
+    <pre className="code-block">node scripts/investigate-local.mjs evidence.json --model &lt;model&gt;</pre>
+    <button className="button subtle" onClick={()=>download('evidence.json',JSON.stringify(review.payload,null,2))}><Download size={14}/>Download evidence</button>
+  </details>}
+ </div>;
+}
+
+function AlertReview(props:Actions){
+ const {detail:{data},act,busy,show,role,createCase,update,settings}=props;
+ const [review,setReview]=useState<Row|null>(null);
+ const writable=role!=='viewer';
+ function open(kind:'event'|'alert'|'case',id:string){
+   void act(async()=>show({kind,data:await api(kind+'s/'+id)}));
+ }
+ async function run(mode='evidence',question=''){
+   let ok=false;
+   await act(async()=>{
+     const result=await api('investigate','POST',{alert_id:data.id,mode,question:question||undefined});
+     setReview({...result,asked:question});
+     ok=true;
+   });
+   return ok;
+ }
+ return <>
+  <div className="drawer-actions">
+    <button className="button primary" disabled={busy} onClick={()=>void run()}><Eye size={15}/>{review?'Refresh evidence':'Review evidence'}</button>
+    <button className="button subtle" disabled={busy} onClick={()=>open('event',data.event_id)}><Search size={15}/>Inspect source event</button>
+  </div>
+  {review&&<>
+    <Analyst run={run} settings={settings} role={role} busy={busy} review={review}/>
+    <Relationships detail={props.detail} explore={props.explore} review={review} open={open} busy={busy}/>
+  </>}
+  {writable&&<>
+   <h3>Alert disposition</h3>
+   <select aria-label="Alert status" value={data.status} disabled={busy} onChange={e=>{
+    const status=e.target.value;
+    void act(async()=>{await api('alerts/'+data.id,'PATCH',{status});update({...data,status});},'Alert updated');
+   }}>{['open','investigating','resolved','false_positive'].map(s=><option key={s} value={s}>{s.replace('_',' ')}</option>)}</select>
+  </>}
+  {data.case_id?<button className="button subtle full-width" disabled={busy} onClick={()=>open('case',data.case_id)}>
+   <FolderOpen size={15}/>Open linked investigation</button>:
+   writable&&<button className="button subtle full-width" disabled={busy} onClick={createCase}><FolderOpen size={15}/>Create investigation from alert</button>}
+ </>;
+}
+
+function LinkAlert({busy,act,detail:{data},update,show}:Actions){
+ const [query,setQuery]=useState(''),[page,setPage]=useState(1),[filter,setFilter]=useState('');
+ const [result,setResult]=useState<Row|null>(null),[error,setError]=useState('');
+ useEffect(()=>{
+   const controller=new AbortController();
+   setError('');setResult(null);
+   void api('alerts?'+parameters({scope:data.sample?'sample':'live',page,limit:8,q:filter}),'GET',undefined,controller.signal)
+    .then(rows=>{if(!controller.signal.aborted)setResult(rows);})
+    .catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+   return()=>controller.abort();
+ },[filter,page,data.id,data.sample,data.updated_at]);
+ return <div className="link-alert">
+   <form className="button-line" onSubmit={e=>{e.preventDefault();setFilter(query.trim());setPage(1);}}>
+    <input aria-label="Find an alert to link" value={query} onChange={e=>setQuery(e.target.value)} maxLength={200} placeholder="Find an alert to link"/>
+    <button className="button subtle"><Search size={13}/>Search</button>
+   </form>
+   {error&&<p role="alert" className="danger-text">{error}</p>}
+   {result&&<>
+    {!result.alerts.length&&<p className="panel-note">No matching alerts in this scope.</p>}
+    {result.alerts.map((alert:Row)=>
+     <div key={alert.id} className="link-choice">
+       <button disabled={busy} onClick={()=>show({kind:'alert',data:alert})}>
+        <strong>{alert.title}</strong>
+        <small>{alert.host} · {date(alert.event_timestamp||alert.created_at)}</small>
+       </button>
+       <button className="button subtle" disabled={busy||!!alert.case_id} onClick={()=>void act(async()=>{
+         await api('cases/'+data.id,'PATCH',{alert_id:alert.id});update(await api('cases/'+data.id));
+       },'Alert linked')}>{alert.case_id?(alert.case_id===data.id?'Linked':'In another case'):'Link'}</button>
+     </div>)}
+    {result.total>result.limit&&<Pagination page={page} limit={result.limit} total={result.total} change={setPage}/>}
+   </>}
+ </div>;
+}
+
+function CaseActions(props:Actions){
+ const {detail:{data},busy,act,role,show,update}=props;
+ const [linking,setLinking]=useState(false);
+ const writable=role!=='viewer', tasks:Row[]=data.tasks||[];
+ function save(change:Row,message:string,form?:HTMLFormElement){
+  void act(async()=>{
+   await api('cases/'+data.id,'PATCH',change);
+   update(await api('cases/'+data.id));
+   form?.reset();
+  },message);
+ }
+ return <>
+  <p>{data.description||'No description added.'}</p>
+  <h3>Linked evidence · {data.linked?.length||0}</h3>
+  <div className="linked-alerts">{data.linked?.map((item:Row)=>
+    <button className="linked-item" key={item.id} disabled={busy} onClick={()=>void act(async()=>show({kind:'alert',data:await api('alerts/'+item.id)}))}>
+      <Badge value={item.severity}/><span>{item.title}<small>{item.host} · {date(item.event_timestamp||item.created_at)}</small></span><ChevronRight size={14}/>
+    </button>)}</div>
+  {writable&&<>
+   <button className="button subtle full-width" aria-expanded={linking} onClick={()=>setLinking(!linking)}><Link2 size={14}/>{linking?'Close alert search':'Link existing alert'}</button>
+   {linking&&<LinkAlert {...props}/>}
+   <h3>Investigation status</h3>
+   <select aria-label="Investigation status" disabled={busy} value={data.status} onChange={e=>save({status:e.target.value},'Investigation updated')}>
+    {['open','investigating','contained','closed'].map(s=><option key={s}>{s}</option>)}
+   </select>
+   <div className="panel-note">“Contained” records your decision. No system action is executed.</div>
+  </>}
+  <h3>Investigation tasks · {tasks.filter(task=>task.done).length}/{tasks.length}</h3>
+  {!!tasks.length&&<div className="task-list">{tasks.map(task=>
+   <label key={task.id} className="check-line">
+    <input type="checkbox" checked={!!task.done} disabled={!writable||busy}
+       onChange={e=>save({task_id:task.id,done:e.target.checked},'Task updated')}/>
+    <span>{task.title}</span>
+   </label>)}</div>}
+  {writable&&<form className="button-line" onSubmit={e=>{
+    e.preventDefault();
+    const form=e.currentTarget,task=String(new FormData(form).get('task')).trim();
+    if(task)save({task},'Task added',form);
+   }}>
+    <input name="task" aria-label="New task" maxLength={200} required placeholder="Add a follow-up task"/>
+    <button className="button subtle" disabled={busy}><Plus size={14}/>Add task</button>
+   </form>}
+  <h3>Analyst notebook</h3>
+  <div className="case-notes">{data.notes?.map((n:Row)=><div key={n.id}><time>{date(n.timestamp)}</time><p>{n.text}</p></div>)}</div>
+  {writable&&<form onSubmit={e=>{
+   e.preventDefault();const form=e.currentTarget;
+   const note=String(new FormData(form).get('note')).trim();
+   if(note)save({note},'Note saved',form);
+  }}><textarea rows={4} name="note" aria-label="Analyst note" required maxLength={8000} placeholder="Add observations and response decisions…"/>
+   <button className="button primary full-width" disabled={busy}><Plus size={15}/>Add note</button></form>}
+ </>;
+}

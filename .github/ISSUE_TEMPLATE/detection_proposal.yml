@@ -1,0 +1,40 @@
+name: Detection proposal
+description: Propose a defensive signal or refine an existing rule for review.
+title: "[Detection] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help an analyst decide what deserves attention. Use invented examples only. Leave out commands, payloads, real events and identifying details.
+        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new).
+  - type: textarea
+    id: signal
+    attributes:
+      label: Signal and analyst value
+      description: What should the analyst notice and why? Name the existing rule if you want to change it.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and scope
+      description: Which event source, fields and time window matter? Include an ATT&CK technique and public reference if known.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Two synthetic test cases
+      description: Describe one example that should match and one similar benign example that should stay quiet.
+      placeholder: |
+        Should match …
+        Should stay quiet …
+    validations:
+      required: true
+  - type: textarea
+    id: review
+    attributes:
+      label: Analyst review
+      description: Which legitimate activities could look similar? What evidence could an analyst check before deciding?
+    validations:
+      required: true
