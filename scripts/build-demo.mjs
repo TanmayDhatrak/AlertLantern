@@ -1,4 +1,5 @@
 import {build} from 'esbuild';
+import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync,mkdirSync,copyFileSync,readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 
@@ -41,4 +42,12 @@ writeFileSync(out+'/demo.css',styles.map(n=>readFileSync(cssRoot+'/'+n,'utf8')).
 for(const [from,to] of [['demo/index.html','index.html'],['public/opensoc.svg','opensoc.svg'],['node_modules/sql.js/dist/sql-wasm.wasm','sql-wasm.wasm'],['node_modules/sql.js/LICENSE','sql-js-LICENSE.txt'],['data/mitre-catalog.LICENSE.txt','mitre-LICENSE.txt'],['LICENSE','LICENSE.txt'],['NOTICE','NOTICE.txt']])copyFileSync(from,out+'/'+to);
 const notices=['react','react-dom','lucide-react','scheduler','zod'].map(pkg=>pkg+'\n'+readFileSync('node_modules/'+pkg+'/LICENSE','utf8'));
 writeFileSync(out+'/third-party.txt',notices.join('\n\n'));
+// GitHub Pages can cache the previous script and stylesheet across a release.
+// Keep the portfolio URL stable and change only the references whose bytes changed.
+let html=readFileSync(out+'/index.html','utf8');
+for(const file of ['demo.js','demo.css']){
+  const version=createHash('sha256').update(readFileSync(out+'/'+file)).digest('hex').slice(0,16);
+  html=rewrite(html,'"./'+file+'"','"./'+file+'?v='+version+'"');
+}
+writeFileSync(out+'/index.html',html);
 console.log('Built interactive demo in '+out);

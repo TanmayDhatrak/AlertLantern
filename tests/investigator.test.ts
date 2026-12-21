@@ -217,3 +217,31 @@ test('citation counts use singular wording for one and plural otherwise',async()
   const two=await investigate({...input,timeline:[...input.timeline,input.timeline[0]]},{},deny);
   assert.equal(two.citations.find(c=>c.ref==='window.failedSignIns')!.label,'2 failed sign-ins');
 });
+
+test('citation sources list the stored records behind each count, by ID, and never reach a model',async()=>{
+  const timeline=[
+    {id:'ev-fail-1',action:'authentication',outcome:'failure'},{id:'ev-fail-2',action:'authentication',outcome:'failure'},
+    {id:'ev-ok',action:'authentication',outcome:'success'},{id:'ev-proc',action:'process',outcome:'unknown'},
+    {id:'bad id; DROP',action:'authentication',outcome:'failure'},{action:'process'}];
+  const withIds={...input,timeline,related:[{id:'al-related',title:'x'}]};
+  let sent='';
+  const result=await investigate({...withIds,mode:'local'},local,async(_url,init)=>{
+    sent=String(init?.body);return Response.json({message:{content:'{"choice":1}'}});});
+  assert.ok(sent.length>0);
+  assert.doesNotMatch(sent,/ev-fail|ev-ok|ev-proc|al-related/,'record IDs stay out of the model request');
+  assert.deepEqual(result.sources,{
+    'window.events':{kind:'event',ids:['ev-fail-1','ev-fail-2','ev-ok','ev-proc']},
+    'window.failedSignIns':{kind:'event',ids:['ev-fail-1','ev-fail-2']},
+    'window.successfulSignIns':{kind:'event',ids:['ev-ok']},
+    'window.processes':{kind:'event',ids:['ev-proc']},
+    'window.relatedAlerts':{kind:'alert',ids:['al-related']}});
+  // Every cited count has a source list, and each list is no longer than its count.
+  for(const c of result.citations.filter(c=>c.ref.startsWith('window.'))){
+    const key=c.ref.slice(7) as keyof typeof result.payload.window;
+    assert.ok(result.sources[c.ref],c.ref);
+    assert.ok(result.sources[c.ref].ids.length<=result.payload.window[key]);
+  }
+  const many={...input,timeline:Array.from({length:30},(_,i)=>({id:'e'+i,action:'authentication',outcome:'failure'}))};
+  assert.equal((await investigate(many,{},deny)).sources['window.failedSignIns'].ids.length,10);
+  assert.deepEqual((await investigate({...input,timeline:[],related:[]},{},deny)).sources,{},'no counts, no sources');
+});

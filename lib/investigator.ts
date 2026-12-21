@@ -15,6 +15,8 @@ type Route = {
 };
 // A citation names a field of the evidence packet and its value as shown to the analyst.
 type Citation = {ref:string; label:string};
+// The stored records behind a count citation, by ID only. Built after the packet, so no model sees them.
+type Sources = Record<string,{kind:'event'|'alert'; ids:string[]}>;
 type Result = {
   mode:'evidence-summary'|'local-ai'|'hosted-ai';
   summary:string;
@@ -23,6 +25,7 @@ type Result = {
   basis:string[][];
   citations:Citation[];
   route:Route;
+  sources:Sources;
   notice:string;
   payload:Packet;
 };
@@ -236,7 +239,7 @@ export function renderReview(payload:unknown, mode:Result['mode'], choice:number
   const ordered=[selected,...list];
   const recommendations=ordered.map(c=>c.text);
   return {mode, summary:answer(p,recommendations), recommendations, basis:ordered.map(c=>c.basis),
-    citations:citations(p), route, payload:p,
+    citations:citations(p), route, sources:{}, payload:p,
     notice:notice+' A person must review the evidence. No action was taken.'};
 }
 
@@ -260,6 +263,26 @@ export async function reviewPacket(payload:unknown, mode:RequestMode, config:Con
   }
 }
 
+export const SOURCE_LIMIT=10;
+const recordId=(row:Row)=>typeof row.id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(row.id)?row.id:null;
+// Uses the same filters as packet(), so each list matches the count it explains. Lists are capped.
+export function sources(input:Input, p:Packet):Sources {
+  const ids=(list:Row[])=>list.map(recordId).filter((v):v is string=>!!v).slice(0,SOURCE_LIMIT);
+  const auth=input.timeline.filter(e=>e.action==='authentication');
+  const out:Sources={};
+  const add=(ref:keyof Packet['window'],kind:'event'|'alert',list:Row[])=>{
+    if(p.window[ref])out['window.'+ref]={kind,ids:ids(list)};
+  };
+  add('events','event',input.timeline);
+  add('failedSignIns','event',auth.filter(e=>e.outcome==='failure'));
+  add('successfulSignIns','event',auth.filter(e=>e.outcome==='success'));
+  add('processes','event',input.timeline.filter(e=>e.action==='process'));
+  add('relatedAlerts','alert',input.related);
+  return out;
+}
+
 export async function investigate(input:Input, config:Config, transport=fetch):Promise<Result> {
-  return reviewPacket(packet(input),input.mode===undefined?'evidence':input.mode,config,transport);
+  const p=packet(input);
+  const result=await reviewPacket(p,input.mode===undefined?'evidence':input.mode,config,transport);
+  return {...result,sources:sources(input,p)};
 }

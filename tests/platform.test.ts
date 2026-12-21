@@ -8,6 +8,7 @@ import './graph.test';
 import './evaluation.test';
 import './flow.test';
 import './investigator.test';
+import './review-text.test';
 import './workspace.test';
 import assert from 'node:assert/strict';
 import {normalize,analyze,redact,parseCSV,matchesRule} from '../lib/engine';
@@ -44,6 +45,11 @@ test('private sample history is excluded from live alerts and evidence timelines
  const alert=alerts.find((a:any)=>!a.sample);
  const evidence=(await call('investigate','POST',{alert_id:alert.id},owner)).body;
  assert.equal(evidence.timeline.length,2);
+ // Each cited record is one of the events shown in this investigation's timeline.
+ const shown=new Set(evidence.timeline.map((item:any)=>item.id));
+ for(const source of Object.values(evidence.sources) as any[])
+  for(const id of source.ids)assert.ok(source.kind==='alert'||shown.has(id),id);
+ assert.deepEqual(evidence.sources['window.events'].ids.sort(),[...shown].sort());
  assert.ok(evidence.timeline.every((item:any)=>item.message.startsWith('separate')));
  assert.equal((await call('ingest','POST',{events:[{message:'collision',idempotency_key:'sample-v1-8'}]},owner)).status,400);
 });

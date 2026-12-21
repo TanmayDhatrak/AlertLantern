@@ -21,9 +21,11 @@ The settings check reports configuration presence only. A successful live reques
 
 ### Routing reasons and citations
 
-Every answer includes a `route` record. It shows the requested mode, the route used (`none`, `local` or `hosted`) and one fixed reason code: `evidence-requested`, `not-configured`, `no-valid-selection` or `model-selected`. Reason codes never include provider responses.
+Every answer includes a `route` record. It shows the requested mode, the route used (`none`, `local` or `hosted`) and one fixed reason code: `evidence-requested`, `not-configured`, `no-valid-selection` or `model-selected`. Reason codes never include provider responses. The drawer states the route in plain words above the answer, for example that no local model is configured and the evidence summary is shown instead.
 
 Each suggested step has a `basis` entry listing the evidence it rests on. Each entry is a reference into the evidence packet, such as `signals[0]`, `techniques[0]` or `window.failedSignIns`. The `citations` list gives the application-built label for each reference. A model reordering moves each step together with its basis. An empty basis marks a standard review step that applies to every alert. The drawer shows these sources under each step. Citations name only recorded signal titles, catalog techniques and counts, never raw event text.
+
+A `sources` map lists the stored records behind each count citation, such as the events counted in `window.failedSignIns` or the alerts in `window.relatedAlerts`. It holds record IDs only, at most 10 per count, and is built after the evidence packet, so no model receives it. The drawer turns each listed ID into a link only when that record appears in the investigation's own timeline or related alerts.
 
 ## Offline Windows workflow
 

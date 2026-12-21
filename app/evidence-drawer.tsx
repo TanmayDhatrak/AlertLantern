@@ -5,6 +5,7 @@ import {Badge,download,date,type Row} from './widgets';
 import {Pagination} from './analytics';
 import {api,parameters,type Detail,type Filters,type PanelActions,type Scope} from './workspace';
 import {entryLabel} from './drawer-history';
+import {routeText,sourceLinks} from './review-text';
 
 type Actions=PanelActions & {
  detail:Detail; settings:Row|null; modalOpen:boolean;
@@ -115,7 +116,10 @@ function basisText(review:Row,i:number){
  return shown.length?' Based on: '+shown.join('; ')+'.':' Standard review step.';
 }
 const modes:Record<string,string>={'evidence-summary':'Evidence summary','hosted-ai':'Hosted AI','local-ai':'Local AI'};
-function Analyst({review,settings,role,busy,run}:{review:Row;settings:Row|null;role:string;busy:boolean;run:(mode:string,question:string)=>Promise<boolean>}){
+function Analyst({review,settings,role,busy,run,open}:{review:Row;settings:Row|null;role:string;busy:boolean;run:(mode:string,question:string)=>Promise<boolean>;
+ open:(kind:'event'|'alert',id:string)=>void}){
+ const records=(i:number)=>sourceLinks(review.basis?.[i],review.sources,Array.isArray(review.timeline)?review.timeline:[],
+  Array.isArray(review.related)?review.related:[],v=>date(String(v??"")));
  const [mode,setMode]=useState('evidence'),[question,setQuestion]=useState(''),[consent,setConsent]=useState(false);
  const allow=role!=='viewer', external=mode==='hosted';
  async function submit(){
@@ -127,8 +131,14 @@ function Analyst({review,settings,role,busy,run}:{review:Row;settings:Row|null;r
  return <div className="investigation-summary">
   <span className="section-kicker"><span className="status-dot"/>{(modes[review.mode]||'Analysis').toUpperCase()}</span>
   {!!review.asked&&<p className="asked"><strong>{review.asked}</strong></p>}
+  <p className="route-note" role="note"><strong>How this answer was produced:</strong> {routeText(review.route)}</p>
   <p className="preserve-lines" aria-live="polite">{review.summary}</p>
-  {!!review.recommendations?.length&&<><h3>Suggested next steps</h3><ul>{review.recommendations.map((r:string,i:number)=><li key={i}>{r}{Array.isArray(review.basis)&&<small className="basis">{basisText(review,i)}</small>}</li>)}</ul></>}
+  {!!review.recommendations?.length&&<><h3>Suggested next steps</h3><ul>{review.recommendations.map((r:string,i:number)=>{const links=records(i);return <li key={i}>{r}
+   {Array.isArray(review.basis)&&<small className="basis">{basisText(review,i)}</small>}
+   {links.length>0&&<ul className="source-links" aria-label={'Records behind step '+(i+1)}>{links.map(l=><li key={l.kind+l.id}>
+    <button type="button" className="text-button" disabled={busy} onClick={()=>open(l.kind,l.id)}>
+     <span className="visually-hidden">Open {l.kind} </span>{l.label}<ChevronRight size={12} aria-hidden="true"/></button></li>)}</ul>}
+  </li>;})}</ul></>}
   <small>{review.notice}</small>
   <form className="analyst-form" onSubmit={e=>{e.preventDefault();void submit();}}>
    <label>Ask about this alert
@@ -241,7 +251,7 @@ function AlertReview(props:Actions){
   </div>
   {graph&&<AlertGraph graph={graph} current={data.id} open={open} busy={busy}/>}
   {review&&<>
-    <Analyst run={run} settings={settings} role={role} busy={busy} review={review}/>
+    <Analyst run={run} settings={settings} role={role} busy={busy} review={review} open={open}/>
     <Relationships detail={props.detail} explore={props.explore} review={review} open={open} busy={busy}/>
   </>}
   {writable&&<>
