@@ -245,3 +245,13 @@ test('citation sources list the stored records behind each count, by ID, and nev
   assert.equal((await investigate(many,{},deny)).sources['window.failedSignIns'].ids.length,10);
   assert.deepEqual((await investigate({...input,timeline:[],related:[]},{},deny)).sources,{},'no counts, no sources');
 });
+
+test('the volume signal is accepted, cited and paired with its own check',async()=>{
+  const alert={...input.alert,evidence:[{engine:'behavior',title:'Unusual event volume for this account',detail:'CONFIDENTIAL_DETAIL'}]};
+  const result=await investigate({...input,alert},{},deny);
+  assert.deepEqual(result.payload.signals,['Unusual event volume for this account']);
+  const step=result.recommendations.findIndex(r=>r.startsWith('Check scheduled jobs, log replays and collector backlogs'));
+  assert.ok(step>=0);
+  assert.deepEqual(result.basis[step],['signals[0]']);
+  assert.doesNotMatch(JSON.stringify(result),/CONFIDENTIAL_DETAIL/);
+});

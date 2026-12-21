@@ -11,6 +11,7 @@
 - Added a related alert graph to the alert drawer. Numbered, keyboard-accessible nodes match a list that names the shared host or account and the time gap. A history trail returns to earlier alerts, and reopening an alert already in the history goes back to it. Citation counts of one now read in the singular.
 - The alert drawer explains in plain words how each answer was produced, and each suggested step links to the stored events or alerts behind its counts. Record IDs never reach a model.
 - The indicator watchlist separates active entries from retired or expired ones. Each inactive entry shows when it stopped matching and whether a source refresh retired it.
+- Added an account volume baseline. It flags the event that first takes an account's last 60 minutes well above its own busiest 60 minutes in the previous 30 days, once per burst and below the alert threshold on its own.
 
 ## Community launch
 

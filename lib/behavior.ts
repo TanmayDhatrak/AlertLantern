@@ -7,6 +7,10 @@ export const BASELINE_DAYS = 30;
 export const MIN_HISTORY = 20;
 export const MIN_DAYS = 3;
 const DAY_MS = 86_400_000;
+// Volume: the account's events in the last 60 minutes against its own busiest 60 minutes before that.
+export const VOLUME_WINDOW_MS = 3_600_000;
+export const VOLUME_FACTOR = 3;
+export const VOLUME_MARGIN = 10;
 
 export type BaselineHistory = Pick<SecurityEvent, "timestamp" | "host" | "user" | "action" | "process" | "sample"> & { id?: string };
 
@@ -30,6 +34,34 @@ function profile(rows: BaselineHistory[], value: (row: BaselineHistory) => strin
 }
 const established = (p: Profile) => p.count >= MIN_HISTORY && p.days >= MIN_DAYS;
 
+/** The largest number of events inside any 60-minute span. Times must be sorted. */
+function peakWindow(times: number[]) {
+  let peak = 0;
+  for (let end = 0, start = 0; end < times.length; end++) {
+    while (times[end] - times[start] >= VOLUME_WINDOW_MS) start++;
+    peak = Math.max(peak, end - start + 1);
+  }
+  return peak;
+}
+
+/**
+ * Fires once per burst: only on the event that first takes the last 60 minutes above the limit.
+ * Ingest loads account history newest first and may stop at a row limit. Losing the oldest rows can
+ * only lower the peak, so a truncated history makes this check stricter about history, never wider in scope.
+ */
+function volumeSignal(event: SecurityEvent, mine: BaselineHistory[]): Evidence | null {
+  const at = Date.parse(event.timestamp);
+  const before = mine.filter(row => Date.parse(row.timestamp) <= at - VOLUME_WINDOW_MS);
+  const history = profile(before, () => "");
+  if (!established(history)) return null;
+  const peak = peakWindow(before.map(row => Date.parse(row.timestamp)).sort((a, b) => a - b));
+  const limit = Math.max(peak * VOLUME_FACTOR, peak + VOLUME_MARGIN);
+  const current = mine.length - before.length + 1;
+  if (current <= limit || current - 1 > limit) return null;
+  return { engine: "behavior", title: "Unusual event volume for this account", score: 30,
+    detail: `${current} events in the last 60 minutes. The busiest 60 minutes in ${history.count} events over ${history.days} days held ${peak}. Check for batch jobs, log replays and collector backlogs.` };
+}
+
 /** Prior events in the same sample scope, strictly earlier than the event and within the baseline period. */
 export function priorHistory(event: SecurityEvent, history: BaselineHistory[]) {
   const at = Date.parse(event.timestamp);
@@ -44,7 +76,8 @@ export function behaviorSignals(event: SecurityEvent, history: BaselineHistory[]
   const signals: Evidence[] = [];
 
   if (account) {
-    const mine = profile(prior.filter(row => key(row.user) === account), row => key(row.host));
+    const rows = prior.filter(row => key(row.user) === account);
+    const mine = profile(rows, row => key(row.host));
     if (established(mine)) {
       const hour = new Date(event.timestamp).getUTCHours();
       // An hour counts as usual when it, or an adjacent hour, holds at least two prior events.
@@ -58,6 +91,8 @@ export function behaviorSignals(event: SecurityEvent, history: BaselineHistory[]
           detail: `This account used ${mine.values.size} other host(s) in ${mine.count} events over ${mine.days} days. Confirm the new host assignment.` });
       }
     }
+    const volume = volumeSignal(event, rows);
+    if (volume) signals.push(volume);
   }
 
   const name = processName(event.process);
