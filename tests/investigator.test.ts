@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { Row } from './api-types';
 import {
   aiStatus, investigate, InvestigationInputError, prepareReview, reviewPacket
 } from '../lib/investigator';
@@ -179,7 +180,7 @@ test('every suggested step cites evidence that exists in the packet, and citatio
   assert.equal(result.basis.length,result.recommendations.length);
   for(const basis of result.basis)for(const ref of basis)assert.ok(refs.has(ref),'unknown citation '+ref);
   // Citations resolve to the value shown in their label.
-  const at=(ref:string)=>ref.split(/[.[\]]/).filter(Boolean).reduce((v:any,k)=>v?.[k],result.payload);
+  const at=(ref:string)=>ref.split(/[.[\]]/).filter(Boolean).reduce<unknown>((v,k)=>(v as Row|undefined)?.[k],result.payload);
   for(const c of result.citations)assert.ok(c.label.includes(String(at(c.ref)).split(' ')[0]),c.ref+' → '+c.label);
   assert.deepEqual(result.citations.map(c=>c.ref),['risk','signals[0]','techniques[0]','window.events',
     'window.failedSignIns','window.successfulSignIns','window.processes','window.relatedAlerts']);

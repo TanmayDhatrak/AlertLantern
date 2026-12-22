@@ -4,6 +4,7 @@ import { analyze, normalize } from "../lib/engine";
 import { BaselineIndex } from "../lib/server/baseline-index";
 import { behaviorSignals, BASELINE_DAYS, MIN_HISTORY } from "../lib/behavior";
 import { GET, POST } from "../app/api/[...path]/route";
+import type { Row } from "./api-types";
 
 // Synthetic history: one account working 09:00-11:00 UTC on lab-host-01 over five days.
 const day = (d: number, hour: number, minute = 0) =>
@@ -88,7 +89,7 @@ test("ingest builds baselines from stored history of the same workspace and scop
     const init = { method: data ? "POST" : "GET", headers: { "oai-authenticated-user-id": owner, "content-type": "application/json" },
       body: data ? JSON.stringify(data) : undefined };
     const r = await (data ? POST : GET)(new Request("https://example.test/api/" + url, init));
-    return r.json() as Promise<any>;
+    return r.json() as Promise<Row>;
   };
   const history = Array.from({ length: 25 }, (_, i) => ({ timestamp: day(i % 5, 9 + (i % 3), i), source: "windows",
     host: "lab-host-01", user: "analyst", action: "process", process: "notepad.exe", message: "synthetic history " + i,
@@ -99,7 +100,7 @@ test("ingest builds baselines from stored history of the same workspace and scop
     idempotency_key: "behavior-late-1" }] });
   assert.equal(result.alerts, 0);
   const stored = (await call("events?scope=live&q=late")).events[0];
-  const engines = (typeof stored.evidence === "string" ? JSON.parse(stored.evidence) : stored.evidence).map((e: any) => e.title).sort();
+  const engines = (typeof stored.evidence === "string" ? JSON.parse(stored.evidence) : stored.evidence).map((e: Row) => e.title).sort();
   assert.deepEqual(engines, ["Account active on an unfamiliar host", "Activity outside this account's usual hours"]);
 });
 

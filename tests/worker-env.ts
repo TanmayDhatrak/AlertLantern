@@ -1,11 +1,11 @@
-import {DatabaseSync} from 'node:sqlite';
+import {DatabaseSync,type SQLInputValue} from 'node:sqlite';
 import fs from 'node:fs';
 const sql=new DatabaseSync(':memory:');
 for(const file of fs.readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())sql.exec(fs.readFileSync(`drizzle/${file}`,'utf8'));
 class Statement {
- values:any[]=[];
+ values:SQLInputValue[]=[];
  constructor(public query:string){}
- bind(...values:any[]){if(values.length>100)throw new Error('D1 bound parameter limit exceeded');this.values=values;return this;}
+ bind(...values:SQLInputValue[]){if(values.length>100)throw new Error('D1 bound parameter limit exceeded');this.values=values;return this;}
  async all(){return {results:sql.prepare(this.query).all(...this.values),success:true};}
  async first(){return sql.prepare(this.query).get(...this.values)||null;}
  execute(){
@@ -15,7 +15,7 @@ class Statement {
  }
  async run(){return this.execute();}
 }
-export const env:any={DB:{prepare:(q:string)=>new Statement(q),batch:async(statements:Statement[])=>{
+export const env:Record<string,unknown>={DB:{prepare:(q:string)=>new Statement(q),batch:async(statements:Statement[])=>{
  sql.exec('BEGIN');
  try{const results=statements.map(s=>s.execute());sql.exec('COMMIT');return results;}
  catch(e){sql.exec('ROLLBACK');throw e;}

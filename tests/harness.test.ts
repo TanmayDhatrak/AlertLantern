@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { Row } from "./api-types";
 import { clusterBootstrap, evaluate, EvaluationInputError, precisionAt, wilson } from "../lib/evaluation";
 import { POST } from "../app/api/[...path]/route";
 import { component } from "../lib/engine";
@@ -86,7 +87,7 @@ test("ablation removes a component at its source, including what depends on it",
   assert.equal(component({ engine: "ml", title: "Network flow needs review", detail: "", score: 45 }), "flow");
   assert.equal(component({ engine: "ml", title: "Suspicious language baseline", detail: "", score: 60 }), "ml");
   assert.throws(() => evaluate(scenario(), { disable: ["unknown"] }), EvaluationInputError);
-  assert.throws(() => evaluate(scenario(), { pipeline: "everything" as any }), EvaluationInputError);
+  assert.throws(() => evaluate(scenario(), { pipeline: "everything" as never }), EvaluationInputError);
 });
 
 test("families report rates only with enough rows, and warm-up rows need a sequence and no label", () => {
@@ -109,7 +110,7 @@ test("the 500-fixture API limit stays, and the benchmark API accepts pipeline an
   const call = async (body: object) => {
     const r = await POST(new Request("https://example.test/api/benchmarks", { method: "POST",
       headers: { "oai-authenticated-user-id": "harness-api", "content-type": "application/json" }, body: JSON.stringify(body) }));
-    return { status: r.status, body: await r.json() as any };
+    return { status: r.status, body: await r.json() as Row };
   };
   const ok = await call({ dataset: "Synthetic harness check", fixtures: scenario(), pipeline: "full", disable: ["ml"] });
   assert.equal(ok.status, 200);

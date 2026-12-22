@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { redactString } from '../engine';
 
 export const config = env as unknown as Record<string,string|undefined>;
+// Database rows and parsed JSON. Fields vary by query.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
 export type Session = {owner:string; role:'owner'|'analyst'|'viewer'|'collector'; actor:string};
 export class APIError extends Error {

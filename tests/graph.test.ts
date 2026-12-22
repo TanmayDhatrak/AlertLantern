@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import type { Row } from "./api-types";
 import { GET, POST } from "../app/api/[...path]/route";
 import { run } from "../lib/server/core";
 import { expandGraph, reasons, GRAPH_MAX_NODES, type GraphNode } from "../lib/server/graph";
@@ -63,7 +64,7 @@ test("the graph API stays within the workspace and scope, explains links and han
   const call = async (owner: string, url: string, data?: object) => {
     const r = await (data ? POST : GET)(new Request("https://example.test/api/" + url, { method: data ? "POST" : "GET",
       headers: { "oai-authenticated-user-id": owner, "content-type": "application/json" }, body: data ? JSON.stringify(data) : undefined }));
-    return { status: r.status, body: await r.json() as any };
+    return { status: r.status, body: await r.json() as Row };
   };
   const base = { source: "windows", action: "process" };
   const ingest = (owner: string, events: object[]) => call(owner, "ingest", { events });
@@ -75,7 +76,7 @@ test("the graph API stays within the workspace and scope, explains links and han
     { ...base, timestamp: t(1), host: "lab-host-50", user: "visitor", command: "mimikatz sekurlsa::x", idempotency_key: "g5" },
   ]);
   await ingest("graph-b", [{ ...base, timestamp: t(1), host: "lab-host-07", user: "operator", command: "mimikatz sekurlsa::x", idempotency_key: "b1" }]);
-  const alerts = (await call("graph-a", "alerts?scope=live&limit=50")).body.alerts as any[];
+  const alerts = (await call("graph-a", "alerts?scope=live&limit=50")).body.alerts as Row[];
   const root = alerts.find(a => a.host === "lab-host-07" && a.event_timestamp === t(0));
   assert.ok(root, "root alert exists");
   // A sample-scope alert on the same host and account must not appear in a live graph.
@@ -90,14 +91,14 @@ test("the graph API stays within the workspace and scope, explains links and han
 
   const graph = await call("graph-a", "graph/" + root.id);
   assert.equal(graph.status, 200, JSON.stringify(graph.body));
-  const ids = new Set(graph.body.nodes.map((n: any) => n.id));
-  const hosts = graph.body.nodes.map((n: any) => n.host + "@" + n.event_timestamp).sort();
+  const ids = new Set(graph.body.nodes.map((n: Row) => n.id));
+  const hosts = graph.body.nodes.map((n: Row) => n.host + "@" + n.event_timestamp).sort();
   assert.deepEqual(hosts, ["lab-host-07@" + t(0), "lab-host-07@" + t(3), "lab-host-08@" + t(6)]);
   assert.ok(!ids.has("graph-sample-alert") && !ids.has("graph-orphan"));
-  assert.ok(graph.body.nodes.every((n: any) => n.sample === 0));
-  const second = graph.body.nodes.find((n: any) => n.event_timestamp === t(6));
+  assert.ok(graph.body.nodes.every((n: Row) => n.sample === 0));
+  const second = graph.body.nodes.find((n: Row) => n.event_timestamp === t(6));
   assert.equal(second.depth, 2, "reached through the shared account of the depth-1 alert");
-  const viaAccount = graph.body.edges.find((e: any) => e.to === second.id || e.from === second.id);
+  const viaAccount = graph.body.edges.find((e: Row) => e.to === second.id || e.from === second.id);
   assert.deepEqual([viaAccount.reasons, viaAccount.gap_minutes], [[{ type: "account", value: "builder" }], 180]);
   assert.deepEqual(graph.body.limits, { hours: 72, depth: 2, per_alert: 10, max_nodes: 25 });
   for (const n of graph.body.nodes) assert.deepEqual(Object.keys(n).sort(),
@@ -107,5 +108,5 @@ test("the graph API stays within the workspace and scope, explains links and han
   assert.equal((await call("graph-a", "graph/missing-alert")).status, 404);
   assert.equal((await call("graph-a", "graph/" + root.id + "/other")).status, 404, "deeper paths stay rejected");
   const sampleGraph = await call("graph-a", "graph/graph-sample-alert");
-  assert.deepEqual(sampleGraph.body.nodes.map((n: any) => n.id), ["graph-sample-alert"], "a sample alert never links to live alerts");
+  assert.deepEqual(sampleGraph.body.nodes.map((n: Row) => n.id), ["graph-sample-alert"], "a sample alert never links to live alerts");
 });

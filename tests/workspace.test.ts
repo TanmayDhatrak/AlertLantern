@@ -1,18 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type { ApiBody, Row } from './api-types';
 import {env} from 'cloudflare:workers';
 import {GET,POST,PATCH,DELETE} from '../app/api/[...path]/route';
 import {parseFeed} from '../lib/server/intelligence';
 import {row,sql,write} from '../lib/server/core';
 import {dailySnapshot,retentionDays} from '../lib/server/backup';
 
-const cfg=env as unknown as Record<string,any>;
+const cfg=env as unknown as Row;
 function client(owner:string){
   return async (url:string,data?:object,method:'GET'|'POST'|'PATCH'|'DELETE'=data?'POST':'GET')=>{
     const r=await ({GET,POST,PATCH,DELETE})[method](new Request('https://example.test/api/'+url,{
       method,headers:{'oai-authenticated-user-id':owner,'content-type':'application/json'},
       body:data?JSON.stringify(data):undefined}));
-    return {status:r.status,headers:r.headers,body:r.headers.get('content-type')?.includes('json')?await r.json() as any:await r.text()};
+    return {status:r.status,headers:r.headers,body:(r.headers.get('content-type')?.includes('json')?await r.json():await r.text()) as ApiBody};
   };
 }
 const synthetic=(host='alpha',sequence=1)=>({timestamp:'2026-10-28T01:00:0'+sequence+'.000Z',
@@ -34,7 +35,7 @@ test('dashboard views, exact scopes and time ranges stay consistent across pages
   assert.equal(page.alerts.length,1);
   assert.notEqual(page.alerts[0].id,(await a('alerts?scope=live&limit=1&page=2')).body.alerts[0].id);
   assert.equal((await a('alerts?q=beta&scope=live')).body.total,1);
-  assert.equal((await a('coverage?scope=live')).body.techniques.find((t:any)=>t.id==='T1059.001').alerts,2);
+  assert.equal((await a('coverage?scope=live')).body.techniques.find((t:Row)=>t.id==='T1059.001').alerts,2);
   assert.match((await a('report?scope=live')).body,/Events: 3; labeled samples: 0/);
 });
 
@@ -158,10 +159,10 @@ test('revision stream returns scoped metadata and supports cancellation',async()
 });
 
 test('export excludes authorization data, snapshot is owner-scoped, and only verified backups allow retention',async()=>{
-  const files=new Map<string,any>();
+  const files=new Map<string,Row>();
   cfg.BUCKET={
     head:async(k:string)=>files.get(k),get:async(k:string)=>files.get(k),
-    put:async(k:string,value:string,options:any)=>{
+    put:async(k:string,value:string,options:Row)=>{
       const file={key:k,uploaded:new Date(),customMetadata:options.customMetadata,text:async()=>value};
       files.set(k,file);return file;
     },

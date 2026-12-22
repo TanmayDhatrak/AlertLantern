@@ -233,7 +233,7 @@ export function evaluate(fixtures: unknown, input: EvaluationOptions = {}, maxFi
     const expected = techniques && new Set(techniques);
     if (expected) {
       annotated++;
-      for (const id of actual) expected.has(id) ? techniqueTP++ : techniqueFP++;
+      for (const id of actual) if (expected.has(id)) techniqueTP++; else techniqueFP++;
       for (const id of expected) if (!actual.has(id)) techniqueFN++;
     }
     rows.push({

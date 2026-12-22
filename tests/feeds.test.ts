@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GET, POST } from "../app/api/[...path]/route";
+import type { ApiBody, Row } from "./api-types";
 import { run } from "../lib/server/core";
 
 // All feed text is synthetic and uses documentation address ranges (RFC 5737) and example domains.
@@ -8,11 +9,11 @@ function client(owner: string) {
   return async (url: string, data?: object) => {
     const r = await (data ? POST : GET)(new Request("https://example.test/api/" + url, { method: data ? "POST" : "GET",
       headers: { "oai-authenticated-user-id": owner, "content-type": "application/json" }, body: data ? JSON.stringify(data) : undefined }));
-    return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() as any : await r.text() };
+    return { status: r.status, body: (r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text()) as ApiBody };
   };
 }
 const list = (...values: string[]) => values.join("\n");
-const byValue = (rows: any[]) => Object.fromEntries(rows.map(r => [r.value, r]));
+const byValue = (rows: Row[]) => Object.fromEntries(rows.map(r => [r.value, r]));
 
 test("imports record source attribution and an optional bounded expiry", async () => {
   const a = client("feed-attribution");
@@ -115,14 +116,14 @@ test("expired and retired indicators stop matching new intake, and matches name 
     host: "lab-host-01", user: "", dst_ip: ip, message: "synthetic connection " + key, idempotency_key: key });
   await a("ingest", { events: [event("192.0.2.200", "feed-match-1")] });
   const first = (await a("events?scope=live&q=feed-match-1")).body.events[0];
-  const hit = (typeof first.evidence === "string" ? JSON.parse(first.evidence) : first.evidence).find((e: any) => e.engine === "intelligence");
+  const hit = (typeof first.evidence === "string" ? JSON.parse(first.evidence) : first.evidence).find((e: Row) => e.engine === "intelligence");
   assert.equal(hit.detail, "ip: 192.0.2.200. Source: Synthetic Feed A. test list");
   // Simulate the passage of time by moving the stored expiry into the past.
   await run("UPDATE indicators SET expires_at=? WHERE owner=? AND value=?", "2000-01-01T00:00:00.000Z", "feed-matching", "192.0.2.200");
   await a("ingest", { events: [event("192.0.2.200", "feed-match-2"), event("192.0.2.201", "feed-match-3")] });
   const evidence = async (key: string) => {
     const e = (await a("events?scope=live&q=" + key)).body.events[0];
-    return (typeof e.evidence === "string" ? JSON.parse(e.evidence) : e.evidence).map((x: any) => x.engine);
+    return (typeof e.evidence === "string" ? JSON.parse(e.evidence) : e.evidence).map((x: Row) => x.engine);
   };
   assert.ok(!(await evidence("feed-match-2")).includes("intelligence"), "expired indicator no longer matches");
   assert.ok((await evidence("feed-match-3")).includes("intelligence"), "unexpired indicator still matches");

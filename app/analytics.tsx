@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {ArrowUpRight, ChevronLeft, ChevronRight, Search, X, Radio, RefreshCw} from 'lucide-react';
 import {date, type Row} from './widgets';
 import {emptyQueue, type QueueState, type Scope, type Filters} from './workspace';
@@ -24,10 +24,13 @@ export function ScopeBar({scope,onChange,connected}:{scope:Scope;onChange:(scope
 }
 
 const hour=3600000;
+const currentHour=()=>Math.floor(Date.now()/hour)*hour;
 export function ActivityChart({timeline,explore}:{timeline:Row[];explore:(filters:Filters)=>void}){
   const [range,setRange]=useState(24);
   const [selected,setSelected]=useState<number|null>(null);
-  const now=Math.floor(Date.now()/hour)*hour;
+  const [now,setNow]=useState(currentHour);
+  // Move to the next hour while the page stays open, without reading the clock during render.
+  useEffect(()=>{const timer=setInterval(()=>setNow(currentHour()),30_000);return()=>clearInterval(timer);},[]);
   const totals=new Map(timeline.map(item=>[Date.parse(item.hour),item]));
   const buckets=Array.from({length:range},(_,i)=>{
     const stamp=now-(range-1-i)*hour;

@@ -103,8 +103,8 @@ export function IntelligenceImport({close,busy,act,notify}:PanelActions&{close:(
     <label>Source name<input maxLength={120} value={source} onChange={e=>{setSource(e.target.value);setReviewed(false);}} disabled={reading||busy} placeholder="Team blocklist"/></label>
     <label>Expire after (days)<input type="number" min={1} max={365} step={1} value={days} onChange={e=>{setDays(e.target.value);setReviewed(false);}} disabled={reading||busy} placeholder="Never"/></label>
    </div>
-   <label className="check-line"><input type="checkbox" checked={refresh} disabled={reading||busy||!source.trim()} onChange={e=>{setRefresh(e.target.checked);setShrink(false);setReviewed(false);}}/>Replace this source's previous list. Missing entries expire now. Other sources stay unchanged.</label>
-   {refresh&&<label className="check-line"><input type="checkbox" checked={shrink} onChange={e=>{setShrink(e.target.checked);setReviewed(false);}}/>Allow a list that retires more than half of this source's active entries.</label>}
+   <label className="check-line"><input type="checkbox" checked={refresh} disabled={reading||busy||!source.trim()} onChange={e=>{setRefresh(e.target.checked);setShrink(false);setReviewed(false);}}/>Replace this source&apos;s previous list. Missing entries expire now. Other sources stay unchanged.</label>
+   {refresh&&<label className="check-line"><input type="checkbox" checked={shrink} onChange={e=>{setShrink(e.target.checked);setReviewed(false);}}/>Allow a list that retires more than half of this source&apos;s active entries.</label>}
    {(error||entries.length>1000)&&<p role="alert" className="danger-text">{error||'Reduce the list to 1,000 entries.'}</p>}
    <label className="check-line"><input type="checkbox" required checked={reviewed} disabled={reading||!entries.length} onChange={e=>setReviewed(e.target.checked)}/>I reviewed this list and want to import it.</label>
    <button className="button primary full-width" disabled={busy||!entries.length||entries.length>1000||!reviewed||reading}>Import indicators</button>

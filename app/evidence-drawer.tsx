@@ -269,15 +269,17 @@ function AlertReview(props:Actions){
 
 function LinkAlert({busy,act,detail:{data},update,show}:Actions){
  const [query,setQuery]=useState(''),[page,setPage]=useState(1),[filter,setFilter]=useState('');
- const [result,setResult]=useState<Row|null>(null),[error,setError]=useState('');
+ // Each answer is stored with the request it belongs to, so an older list never shows for a newer search.
+ const request=JSON.stringify([filter,page,data.id,data.sample,data.updated_at]);
+ const [loaded,setLoaded]=useState<{request:string;result:Row|null;error:string}|null>(null);
+ const {result,error}=loaded?.request===request?loaded:{result:null,error:''};
  useEffect(()=>{
    const controller=new AbortController();
-   setError('');setResult(null);
    void api('alerts?'+parameters({scope:data.sample?'sample':'live',page,limit:8,q:filter}),'GET',undefined,controller.signal)
-    .then(rows=>{if(!controller.signal.aborted)setResult(rows);})
-    .catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+    .then(rows=>{if(!controller.signal.aborted)setLoaded({request,result:rows,error:''});})
+    .catch(e=>{if(!controller.signal.aborted)setLoaded({request,result:null,error:e.message});});
    return()=>controller.abort();
- },[filter,page,data.id,data.sample,data.updated_at]);
+ },[request,filter,page,data.sample]);
  return <div className="link-alert">
    <form className="button-line" onSubmit={e=>{e.preventDefault();setFilter(query.trim());setPage(1);}}>
     <input aria-label="Find an alert to link" value={query} onChange={e=>setQuery(e.target.value)} maxLength={200} placeholder="Find an alert to link"/>

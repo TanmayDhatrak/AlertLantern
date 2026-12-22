@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { analyze, normalize } from "../lib/engine";
 import { CHAIN_HOURS, chainLinks, chainSignal, tacticsFor, type PriorAlert } from "../lib/chains";
 import { GET, POST } from "../app/api/[...path]/route";
+import type { Row } from "./api-types";
 
 // Synthetic three-stage sequence on one lab host: execution, credential access, lateral movement.
 const at = (hours: number) => new Date(Date.UTC(2026, 1, 2, 8) + hours * 3_600_000).toISOString();
@@ -62,7 +63,7 @@ test("ingest links alerts across batches and within a batch for the same workspa
   const call = async (url: string, data?: object) => {
     const r = await (data ? POST : GET)(new Request("https://example.test/api/" + url, { method: data ? "POST" : "GET",
       headers: { "oai-authenticated-user-id": owner, "content-type": "application/json" }, body: data ? JSON.stringify(data) : undefined }));
-    return r.json() as Promise<any>;
+    return r.json() as Promise<Row>;
   };
   const base = { source: "windows", action: "process", host: "lab-host-07", user: "operator", process: "cmd.exe" };
   assert.equal((await call("ingest", { events: [{ ...base, timestamp: at(0), process: "powershell.exe", command: "powershell.exe -enc AAAA",
@@ -73,12 +74,12 @@ test("ingest links alerts across batches and within a batch for the same workspa
   assert.equal(second.alerts, 2);
   const stored = (await call("events?scope=live&q=stage+three")).events[0];
   const evidence = typeof stored.evidence === "string" ? JSON.parse(stored.evidence) : stored.evidence;
-  const chain = evidence.find((e: any) => e.engine === "chain");
+  const chain = evidence.find((e: Row) => e.engine === "chain");
   assert.ok(chain, "third stage carries chain evidence");
   assert.match(chain.detail, /2 earlier alert\(s\) within 9 hour\(s\)/);
   const unrelated = await call("ingest", { events: [{ ...base, host: "lab-host-50", user: "visitor", timestamp: at(10),
     command: "psexec.exe \\\\lab-host-51 cmd", message: "synthetic unrelated", idempotency_key: "chain-4" }] });
   const other = (await call("events?scope=live&q=unrelated")).events[0];
   assert.equal(unrelated.alerts, 1);
-  assert.ok(!(typeof other.evidence === "string" ? JSON.parse(other.evidence) : other.evidence).some((e: any) => e.engine === "chain"));
+  assert.ok(!(typeof other.evidence === "string" ? JSON.parse(other.evidence) : other.evidence).some((e: Row) => e.engine === "chain"));
 });
