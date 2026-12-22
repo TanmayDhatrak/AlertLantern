@@ -4,7 +4,7 @@
 
 Follow a suspicious sign-in from the first failed attempt to the final case note. AlertLantern is an open-source blue team lab for practicing alert triage and incident response, built with React, TypeScript and Python.
 
-[**Open the interactive demo ↗**](https://tanmaydhatrak.github.io/TanmayPortfolio/alertlantern/) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/TanmayDhatrak/opensoc-ai-community/issues/new/choose) · [Apache 2.0](LICENSE)
+[**Open the interactive demo ↗**](https://tanmaydhatrak.github.io/TanmayPortfolio/alertlantern/) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/TanmayDhatrak/AlertLantern/issues/new/choose) · [Apache 2.0](LICENSE)
 
 ## Why we built it
 
@@ -25,8 +25,8 @@ The [browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/alertlantern/
 Install Node.js 22.13 or newer, npm and Git. The single-user lab runs on your computer with persistent local storage, so you can add it to a SOC home lab.
 
 ```sh
-git clone https://github.com/TanmayDhatrak/opensoc-ai-community.git
-cd opensoc-ai-community
+git clone https://github.com/TanmayDhatrak/AlertLantern.git
+cd AlertLantern
 npm ci
 npm run lab
 ```

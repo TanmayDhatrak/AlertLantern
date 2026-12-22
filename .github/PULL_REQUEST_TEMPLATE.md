@@ -13,4 +13,4 @@ List the checks you ran, their results and anything still untested. Use sample d
 - [ ] For detection changes, I covered a synthetic match and a similar benign case, or this change leaves detection unchanged.
 - [ ] I described any changes to permissions, network access or stored data.
 
-For a suspected vulnerability, [contact the maintainers privately](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new) before sharing details in public.
+For a suspected vulnerability, [contact the maintainers privately](https://github.com/TanmayDhatrak/AlertLantern/security/advisories/new) before sharing details in public.

@@ -1,6 +1,6 @@
 # Reporting a security concern
 
-Use [GitHub's private reporting form](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new) for security concerns. If the form is unavailable, open an issue requesting a private contact route without describing the problem.
+Use [GitHub's private reporting form](https://github.com/TanmayDhatrak/AlertLantern/security/advisories/new) for security concerns. If the form is unavailable, open an issue requesting a private contact route without describing the problem.
 
 Share the affected release, the component, expected behavior and impact using synthetic examples. Never post sensitive details, credentials, raw events, snapshots, access tokens or real identifiers in a public issue. Use only systems you are authorized to test.
 

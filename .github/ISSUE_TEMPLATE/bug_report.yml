@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for helping us reproduce the problem. This issue is public. Use only sample data and omit credentials, private URLs, logs and personal details.
-        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new).
+        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/AlertLantern/security/advisories/new).
   - type: input
     id: environment
     attributes:

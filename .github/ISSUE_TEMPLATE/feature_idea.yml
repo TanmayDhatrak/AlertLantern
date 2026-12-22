@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         A small example from the sample workspace is welcome. Keep real logs, account information, secrets and private links out of public issues.
-        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new).
+        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/AlertLantern/security/advisories/new).
   - type: textarea
     id: workflow
     attributes:

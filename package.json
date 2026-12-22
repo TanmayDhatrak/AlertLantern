@@ -3,7 +3,7 @@
   "version": "2.2.0",
   "private": true,
   "license": "Apache-2.0",
-  "repository": "github:TanmayDhatrak/opensoc-ai-community",
+  "repository": "github:TanmayDhatrak/AlertLantern",
   "engines": {
     "node": ">=22.13.0"
   },

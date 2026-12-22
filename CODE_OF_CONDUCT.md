@@ -22,7 +22,7 @@ The following is not acceptable:
 
 ## Security-specific expectations
 
-- **Disclose responsibly.** Report suspected vulnerabilities through [private vulnerability reporting](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new). Do not post exploit details publicly before maintainers have had a reasonable chance to respond.
+- **Disclose responsibly.** Report suspected vulnerabilities through [private vulnerability reporting](https://github.com/TanmayDhatrak/AlertLantern/security/advisories/new). Do not post exploit details publicly before maintainers have had a reasonable chance to respond.
 - **No harm to others.** Do not use the project, its issues or its discussions to plan, share or request attacks on systems you are not authorized to test.
 - **Protect real data.** Use synthetic data. Never share real logs, credentials or personal information from any organization, including your own.
 - **Be honest about results.** Do not misrepresent test results, detection accuracy or the origin of contributed work.

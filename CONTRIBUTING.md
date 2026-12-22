@@ -2,14 +2,14 @@
 
 Thank you for helping improve AlertLantern. It is a security operations dashboard with detection rules, evidence review, investigations and an offline collector. Contributions of code, tests, detection ideas and documentation are welcome.
 
-Repository: [TanmayDhatrak/opensoc-ai-community](https://github.com/TanmayDhatrak/opensoc-ai-community)
+Repository: [TanmayDhatrak/AlertLantern](https://github.com/TanmayDhatrak/AlertLantern)
 
 Everyone taking part must follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Ground rules
 
 - **Use synthetic data only.** Never add real logs, personal data, hostnames, account names, IP addresses, tokens or screenshots from a real environment to issues, pull requests, tests or fixtures.
-- **Report vulnerabilities privately.** Use [GitHub private vulnerability reporting](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new), not a public issue.
+- **Report vulnerabilities privately.** Use [GitHub private vulnerability reporting](https://github.com/TanmayDhatrak/AlertLantern/security/advisories/new), not a public issue.
 - **Keep humans in charge.** The project never runs containment or response actions automatically. Do not add features that do.
 - **Treat log text as untrusted.** Event content must never act as instructions to a model or change application behavior.
 - **Describe results honestly.** Synthetic tests are functional checks, not accuracy benchmarks. Do not claim detection accuracy that has not been measured on independent data.
@@ -19,8 +19,8 @@ Everyone taking part must follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 You need Node.js 22.13 or newer with npm, and Git. Docker is optional.
 
 ```shell
-git clone https://github.com/TanmayDhatrak/opensoc-ai-community.git
-cd opensoc-ai-community
+git clone https://github.com/TanmayDhatrak/AlertLantern.git
+cd AlertLantern
 npm ci
 npm run lab
 ```

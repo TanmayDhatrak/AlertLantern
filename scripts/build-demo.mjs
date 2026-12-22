@@ -28,7 +28,7 @@ await build({entryPoints:['demo/client.jsx'],outfile:out+'/demo.js',bundle:true,
         ['href="/signout-with-chatgpt?return_to=%2F"','href="./"'],['aria-label="Sign out"','aria-label="Reset demo" title="Reset demo"'],
         ['<LogOut size={16}/>','<RefreshCw size={16}/>'],
         [`{canEdit&&<button className="button primary" onClick={()=>setModal('import')}><Plus size={16}/>Ingest events</button>}`,
-        '<a className="button primary" href="https://github.com/TanmayDhatrak/opensoc-ai-community" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={16}/></a>'],
+        '<a className="button primary" href="https://github.com/TanmayDhatrak/AlertLantern" target="_blank" rel="noopener noreferrer">GitHub <ArrowUpRight size={16}/></a>'],
         ["canEdit&&scope!=='sample'","false"],
         ["useState<Scope>('all')","useState<Scope>('sample')"]
       ])src=rewrite(src,from,to);

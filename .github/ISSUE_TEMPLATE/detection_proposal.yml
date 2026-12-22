@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Help an analyst decide what deserves attention. Use invented examples only. Leave out commands, payloads, real events and identifying details.
-        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/opensoc-ai-community/security/advisories/new).
+        For a suspected security vulnerability, [report it privately](https://github.com/TanmayDhatrak/AlertLantern/security/advisories/new).
   - type: textarea
     id: signal
     attributes:
