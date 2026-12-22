@@ -7,7 +7,7 @@ export function identity(value: string) {
   return absent.has(clean.toLowerCase()) ? "" : clean;
 }
 
-function origin(value: string) {
+export function origin(value: string) {
   const ip = identity(value).toLowerCase().replace(/^::ffff:(?=\d+\.)/, "");
   if (ip.includes(":")) {
     if (ip.length > 45 || !/^[\da-f:.]+$/.test(ip)) return "";

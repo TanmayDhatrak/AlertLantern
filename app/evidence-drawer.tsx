@@ -168,7 +168,9 @@ function Analyst({review,settings,role,busy,run,open}:{review:Row;settings:Row|n
  </div>;
 }
 
-const relation=(edge:Row)=>(edge.reasons as Row[]).map(r=>(r.type==='host'?'shared host ':'shared account ')+r.value).join(' and ');
+const shared:Record<string,string>={host:'shared host ',account:'shared account ',source_ip:'shared source IP ',file_hash:'shared file hash '};
+const relation=(edge:Row)=>(edge.reasons as Row[]).map(r=>(shared[r.type]||'shared value ')+(r.type==='file_hash'?r.value.slice(0,12)+'…':r.value)).join(' and ');
+const weak=(edge:Row)=>!(edge.reasons as Row[]).some(r=>r.type==='host'||r.type==='account');
 function gap(minutes:number){
  if(minutes<60)return minutes+' min';
  const h=Math.floor(minutes/60),m=minutes%60;
@@ -203,7 +205,7 @@ function AlertGraph({graph,current,open,busy}:{graph:Row;current:string;open:(ki
     <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
      {edges.map(e=>{const a=placed.get(e.from),b=placed.get(e.to);if(!a||!b)return null;
       const lit=active===e.from||active===e.to;
-      return <line key={e.from+e.to} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={lit?'is-active':''}/>;})}
+      return <line key={e.from+e.to} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={(lit?'is-active':'')+(weak(e)?' is-weak':'')}/>;})}
     </svg>
     <span className="graph-node is-current" style={{left:'50%',top:'50%'}} aria-hidden="true" title="Current alert"/>
     {others.map(n=>{const p=placed.get(n.id)!;return <button key={n.id} type="button" disabled={busy}
@@ -211,7 +213,7 @@ function AlertGraph({graph,current,open,busy}:{graph:Row;current:string;open:(ki
       aria-label={'Alert '+number.get(n.id)+': '+n.title+', '+(n.severity||'unknown')+' severity, '+describe(n)}
       title={n.title} {...hover(n.id)} onClick={()=>open('alert',n.id)}>{number.get(n.id)}</button>;})}
    </div>
-   <ol className="linked-alerts" aria-label="Related alerts by shared host or account">
+   <ol className="linked-alerts" aria-label="Related alerts and what they share">
     {others.map(n=><li key={n.id}><button className={'linked-item'+(active===n.id?' is-active':'')} disabled={busy}
       {...hover(n.id)} onClick={()=>open('alert',n.id)}>
       <span className="graph-number" aria-hidden="true">{number.get(n.id)}</span>
@@ -220,9 +222,9 @@ function AlertGraph({graph,current,open,busy}:{graph:Row;current:string;open:(ki
       <ChevronRight size={15}/>
      </button></li>)}
    </ol>
-  </>:<p className="panel-note">No other alert in this scope shares this host or account within {graph.limits?.hours} hours.</p>}
-  <p className="panel-note">Links use a shared host or account within {graph.limits?.hours} hours, up to {graph.limits?.depth} steps and {graph.limits?.max_nodes} alerts, in this {nodes[0]?.sample?'sample':'live'} scope only.
-   {graph.truncated?' More alerts matched than are shown.':''}{graph.unexpanded?.length?' Some alerts at the edge were not expanded further.':''} A shared identity alone does not prove one incident.</p>
+  </>:<p className="panel-note">No other alert in this scope shares this host, account, source IP or file hash within {graph.limits?.hours} hours.</p>}
+  <p className="panel-note">Links use a shared host, account, source IP or file hash within {graph.limits?.hours} hours, up to {graph.limits?.depth} steps and {graph.limits?.max_nodes} alerts, in this {nodes[0]?.sample?'sample':'live'} scope only.
+   {graph.truncated?' More alerts matched than are shown.':''}{graph.unexpanded?.length?' Some alerts at the edge were not expanded further.':''} Dashed lines share only an address or file, which a gateway or common program can explain. A shared value alone does not prove one incident.</p>
  </section>;
 }
 

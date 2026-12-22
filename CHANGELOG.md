@@ -14,6 +14,7 @@
 - Added an account volume baseline. It flags the event that first takes an account's last 60 minutes well above its own busiest 60 minutes in the previous 30 days, once per burst and below the alert threshold on its own.
 - Added a host volume baseline. It flags the event that first takes a host's current UTC hour well above its own busiest earlier hour. Hourly counts are kept in a new `host_days` table, so apply migration `0003_host_days.sql` before deploying.
 - Fixed the alert search inside a case so results from an earlier search never appear under a newer one, and the activity chart now moves to the next hour while the page stays open.
+- The related alert graph also links alerts by source IP and file hash. These links are drawn dashed, give way to host and account links when an alert has more than 10 neighbours, and never change an alert's risk. Loopback and link-local addresses, import hashes and empty files are ignored.
 
 ## Community launch
 

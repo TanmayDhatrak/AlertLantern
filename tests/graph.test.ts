@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Row } from "./api-types";
 import { GET, POST } from "../app/api/[...path]/route";
 import { run } from "../lib/server/core";
+import { fileHashes, sourceAddress } from "../lib/link-keys";
 import { expandGraph, reasons, GRAPH_MAX_NODES, type GraphNode } from "../lib/server/graph";
 import { entryLabel, jumpTo, pushEntry, HISTORY_LIMIT } from "../app/drawer-history";
 
@@ -109,4 +110,60 @@ test("the graph API stays within the workspace and scope, explains links and han
   assert.equal((await call("graph-a", "graph/" + root.id + "/other")).status, 404, "deeper paths stay rejected");
   const sampleGraph = await call("graph-a", "graph/graph-sample-alert");
   assert.deepEqual(sampleGraph.body.nodes.map((n: Row) => n.id), ["graph-sample-alert"], "a sample alert never links to live alerts");
+});
+
+const SHA = "a1".repeat(32), MD5 = "b2".repeat(16);
+test("only usable addresses and file hashes in recognised fields can link alerts", () => {
+  for (const ip of ["127.0.0.1", "::1", "0.0.0.0", "169.254.10.1", "fe80::1", "224.0.0.1", "ff02::1", "255.255.255.255", "-", "", "unknown", "not-an-ip"])
+    assert.equal(sourceAddress(ip), "", ip);
+  assert.equal(sourceAddress(null), "");
+  assert.deepEqual(["203.0.113.9", " ::ffff:203.0.113.9 ", "2001:DB8:0:0::1", "10.0.0.5"].map(sourceAddress),
+    ["203.0.113.9", "203.0.113.9", "2001:db8::1", "10.0.0.5"]);
+  const sysmon = `MD5=${MD5.toUpperCase()},SHA256=${SHA.toUpperCase()},IMPHASH=${"c3".repeat(16)}`;
+  assert.deepEqual(fileHashes({ winlog: { event_data: { Hashes: sysmon } } }), [SHA, MD5], "import hashes are left out");
+  assert.deepEqual(fileHashes({ file: { hash: { sha256: SHA } }, "process.hash.sha256": SHA, fileinfo: { md5: MD5 } }), [SHA, MD5]);
+  assert.deepEqual(fileHashes({ message: SHA, "file.hash.sha256": SHA.slice(1), "file.hash.md5": "0".repeat(32),
+    "fileinfo.sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }), [], "free text, wrong lengths and empty files");
+  const none = { host: "unknown", user: "-" };
+  assert.deepEqual(reasons({ ...none, src_ip: "::ffff:203.0.113.9", hashes: [SHA, MD5] }, { ...none, src_ip: "203.0.113.9", hashes: [MD5] }),
+    [{ type: "source_ip", value: "203.0.113.9" }, { type: "file_hash", value: MD5 }]);
+  assert.deepEqual(reasons({ ...none, src_ip: "127.0.0.1", hashes: [] }, { ...none, src_ip: "127.0.0.1", hashes: [] }), []);
+});
+
+test("the graph API links by source address and file hash, after host and account links", async () => {
+  const call = async (owner: string, url: string, data?: object) => {
+    const r = await (data ? POST : GET)(new Request("https://example.test/api/" + url, { method: data ? "POST" : "GET",
+      headers: { "oai-authenticated-user-id": owner, "content-type": "application/json" }, body: data ? JSON.stringify(data) : undefined }));
+    return { status: r.status, body: await r.json() as Row };
+  };
+  const alert = (key: string, hours: number, extra: object = {}) => ({ source: "windows", action: "process", process: "cmd.exe",
+    command: "mimikatz sekurlsa::x", timestamp: t(hours), host: "host-" + key, user: "user-" + key, idempotency_key: key, ...extra });
+  const graphFor = async (owner: string, host: string) => {
+    const found = ((await call(owner, "alerts?scope=live&limit=50")).body.alerts as Row[]).find(a => a.host === host)!;
+    const graph = (await call(owner, "graph/" + found.id)).body, name = new Map((graph.nodes as Row[]).map(n => [n.id, n.host]));
+    const links = (graph.edges as Row[]).map(e => [[name.get(e.from), name.get(e.to)].sort().join(" "), ...e.reasons.map((r: Row) => r.type + "=" + r.value)]);
+    return { graph, links: links.sort((a, b) => a[0] < b[0] ? -1 : 1), hosts: [...name.values()].sort() };
+  };
+  await call("graph-ip", "ingest", { events: [
+    alert("root", 0, { src_ip: "203.0.113.9", file: { hash: { sha256: SHA } } }),
+    alert("ip", 1, { src_ip: "::ffff:203.0.113.9" }),
+    alert("hash", 2, { winlog: { event_data: { Hashes: "SHA256=" + SHA.toUpperCase() } } }),
+    alert("text", 3, { message: "note " + SHA }),
+    alert("late", 90, { src_ip: "203.0.113.9" }),
+    alert("other", 4, { src_ip: "203.0.113.90" })] });
+  await call("graph-ip-other", "ingest", { events: [alert("foreign", 1, { src_ip: "203.0.113.9" })] });
+  const { graph, links, hosts } = await graphFor("graph-ip", "host-root");
+  assert.deepEqual(hosts, ["host-hash", "host-ip", "host-root"]);
+  assert.deepEqual(links, [["host-hash host-root", "file_hash=" + SHA], ["host-ip host-root", "source_ip=203.0.113.9"]]);
+  for (const n of graph.nodes) assert.ok(!("src_ip" in n) && !("hashes" in n) && !("raw" in n), "link keys stay on the server");
+  // Loopback addresses appear on many hosts and never connect them.
+  await call("graph-loop", "ingest", { events: [alert("one", 0, { src_ip: "127.0.0.1" }), alert("two", 1, { src_ip: "127.0.0.1" })] });
+  assert.deepEqual((await graphFor("graph-loop", "host-one")).hosts, ["host-one"]);
+  // Twelve nearer alerts from one gateway must not displace the later alert for the same account.
+  await call("graph-busy", "ingest", { events: [alert("busy", 0, { src_ip: "198.51.100.1" }),
+    ...Array.from({ length: 12 }, (_, i) => alert("gateway" + i, 0.1 + i / 100, { src_ip: "198.51.100.1" })),
+    alert("same", 40, { user: "user-busy" })] });
+  const busy = await graphFor("graph-busy", "host-busy");
+  const direct = (busy.graph.edges as Row[]).filter(e => e.reasons.some((r: Row) => r.type === "account"));
+  assert.equal(direct.length, 1, "the account link is kept");
 });
