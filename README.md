@@ -1,6 +1,8 @@
 # OpenSOC-AI Community
 
-**Investigate a suspicious sign-in from the first failed attempt to the final case note.** OpenSOC-AI is a hands-on security operations lab built with React, TypeScript and Python.
+**A free SOC analyst practice lab. Investigate security alerts in your browser, no sign-up.**
+
+Follow a suspicious sign-in from the first failed attempt to the final case note. OpenSOC-AI is an open-source blue team lab for practicing alert triage and incident response, built with React, TypeScript and Python.
 
 [**Open the interactive demo ↗**](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) · [Run locally](#run-locally) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/TanmayDhatrak/opensoc-ai-community/issues/new/choose) · [Apache 2.0](LICENSE)
 
@@ -10,9 +12,9 @@ Security events often arrive as isolated rows. A failed login, a later success a
 
 [What the project solves and what we built](docs/PROJECT.md) · [Release history](CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
-## Try your first investigation
+## Practice: investigate failed login attempts
 
-The [browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) loads **78 synthetic events, 13 alerts and 6 hosts**. No sign-in or installation is required. Each tab uses its own in-memory SQLite database. Reload to reset your work. Use synthetic examples only.
+The [browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) is a small SOC simulator with a fixed set of alerts. It loads **78 synthetic events, 13 alerts and 6 hosts**. No sign-in or installation is required. Each tab uses its own in-memory SQLite database. Reload to reset your work. Use synthetic examples only.
 
 1. Open **Alert queue** and select **Successful login after repeated failures**.
 2. Select **Review evidence**. Compare the six failures and the subsequent success with the host timeline. Ask “What evidence is missing?”
@@ -20,7 +22,7 @@ The [browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) loa
 
 ## Run locally
 
-Install Node.js 22.13 or newer, npm and Git. The single-user lab runs on your computer with persistent local storage.
+Install Node.js 22.13 or newer, npm and Git. The single-user lab runs on your computer with persistent local storage, so you can add it to a SOC home lab.
 
 ```sh
 git clone https://github.com/TanmayDhatrak/opensoc-ai-community.git

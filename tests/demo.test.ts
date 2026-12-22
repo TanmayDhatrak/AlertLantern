@@ -63,5 +63,6 @@ test("the counts shown to visitors match the demo data", async () => {
   const read = (path: string) => readFileSync(path, "utf8");
   assert.ok(read("README.md").includes(`**${totals.events} synthetic events, ${open.total} alerts and ${totals.hosts} hosts**`));
   assert.ok(read("demo/index.html").includes(`Preparing ${totals.events} synthetic events`));
+  assert.ok(read("demo/index.html").includes(`triage ${open.total} alerts`));
   assert.ok(read("scripts/build-demo.mjs").includes(`'${totals.events} synthetic events. Explore an alert`));
 });
