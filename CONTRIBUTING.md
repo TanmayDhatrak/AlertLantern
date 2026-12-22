@@ -1,6 +1,6 @@
-# Contributing to OpenSOC-AI Community
+# Contributing to AlertLantern
 
-Thank you for helping improve OpenSOC-AI. It is a security operations dashboard with detection rules, evidence review, investigations and an offline collector. Contributions of code, tests, detection ideas and documentation are welcome.
+Thank you for helping improve AlertLantern. It is a security operations dashboard with detection rules, evidence review, investigations and an offline collector. Contributions of code, tests, detection ideas and documentation are welcome.
 
 Repository: [TanmayDhatrak/opensoc-ai-community](https://github.com/TanmayDhatrak/opensoc-ai-community)
 
@@ -124,6 +124,6 @@ Use clear commit messages in the imperative mood, for example `Add alias for Sur
 
 ## License
 
-OpenSOC-AI Community is licensed under the [Apache License 2.0](LICENSE). By submitting a contribution, you agree that it is licensed under the same terms, as described in section 5 of the license. Make sure you have the right to submit it.
+AlertLantern is licensed under the [Apache License 2.0](LICENSE). By submitting a contribution, you agree that it is licensed under the same terms, as described in section 5 of the license. Make sure you have the right to submit it.
 
 Third-party materials keep their own licenses. See [NOTICE](NOTICE), including the MITRE ATT&CK terms in `data/mitre-catalog.LICENSE.txt`. Do not add code or data with an incompatible license.

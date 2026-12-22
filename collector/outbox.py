@@ -34,7 +34,7 @@ def connect(path: Path, create=False):
                 db.execute("BEGIN IMMEDIATE")
                 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 if tables and tables != {"outbox"}:
-                    raise ValueError("Use a dedicated OpenSOC queue file.")
+                    raise ValueError("Use a dedicated AlertLantern queue file.")
                 db.execute("""CREATE TABLE IF NOT EXISTS outbox (
                     id INTEGER PRIMARY KEY, binding TEXT NOT NULL, digest TEXT UNIQUE NOT NULL,
                     payload BLOB NOT NULL, count INTEGER NOT NULL, failures INTEGER NOT NULL DEFAULT 0

@@ -28,7 +28,7 @@ def sign_in():
     else:
         raise RuntimeError("Gateway did not start with a closed session")
     assert client.post("/_lab/login", data={"password": password}).status_code == 303
-    assert "OpenSOC" in client.get("/").raise_for_status().text
+    assert "AlertLantern" in client.get("/").raise_for_status().text
 
 
 def run(*args, env=None):

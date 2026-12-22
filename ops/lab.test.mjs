@@ -54,7 +54,7 @@ test('lab rejects anonymous reads and foreign origins, controls owner identity a
   assert.equal(page.status,200);
   assert.match(page.headers.get('content-security-policy'),/form-action 'self'/);
   const markup=await page.text();
-  assert.match(markup,/OpenSOC-AI · Local lab/);
+  assert.match(markup,/AlertLantern · Local lab/);
   assert.match(markup,/\.sites-runtime\/lab-password/);
   assert.doesNotMatch(markup,/<script|https?:\/\//i);
   const forged={'oai-authenticated-user-id':'outsider','x-lab-internal':'arbitrary'};
@@ -158,7 +158,7 @@ test('real built Worker, assets, local migrations and isolated intake',
   built,async t=>{
     const {request,headers}=await lab(t);
     assert.match(await (await request('/',{headers})).text(),/Overview/);
-    assert.equal((await request('/opensoc.svg',{headers})).status,200);
+    assert.equal((await request('/alertlantern.svg',{headers})).status,200);
     const data=await request('/api/ingest',{method:'POST',headers,body:JSON.stringify({events:[{message:'lab test',idempotency_key:'lab-demo'}]})});
     assert.equal(data.status,201);
     assert.equal((await data.json()).ingested,1);

@@ -43,6 +43,6 @@ async function main() {
 }
 
 main().catch(()=>{
-  console.error('Unable to read a valid OpenSOC evidence packet. '+usage);
+  console.error('Unable to read a valid AlertLantern evidence packet. '+usage);
   process.exitCode=1;
 });

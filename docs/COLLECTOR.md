@@ -27,7 +27,7 @@ The checker rejects an invalid input before sending or enqueueing any of it. Fil
 Use the commands below only with a file approved for delivery. Configure the process environment privately. For the [loopback lab](OPERATIONS.md), set `SOC_URL` to `http://127.0.0.1:8789`, `SOC_INGEST_TOKEN` to a token issued by that lab and `SOC_SITE_BEARER` to its lab password. An independently hosted origin requires HTTPS and separate credentials. Never put credentials into project files. Loopback development allows HTTP. The collector refuses redirects.
 
 ```powershell
-$queue = Join-Path $env:LOCALAPPDATA 'opensoc-reviewed.sqlite'
+$queue = Join-Path $env:LOCALAPPDATA 'alertlantern-reviewed.sqlite'
 collector\.venv\Scripts\python.exe collector\app.py .\reviewed.jsonl --queue $queue
 collector\.venv\Scripts\python.exe collector\app.py --queue $queue --status
 ```

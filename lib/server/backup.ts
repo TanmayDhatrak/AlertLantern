@@ -61,7 +61,7 @@ export async function backup(s:Session,latest:boolean){
     if(await digest(data)!==item.customMetadata?.sha256)throw new APIError(409,'Snapshot checksum mismatch.');
   }else data=await serialize(s.owner);
   await write(s,'backup.exported',latest?'Stored snapshot downloaded':'Current workspace downloaded',[]);
-  return new Response(data,{headers:{'Content-Disposition':'attachment; filename="opensoc-backup.json"',
+  return new Response(data,{headers:{'Content-Disposition':'attachment; filename="alertlantern-backup.json"',
     'Cache-Control':'no-store','Content-Type':'application/json','X-Content-Type-Options':'nosniff'}});
 }
 

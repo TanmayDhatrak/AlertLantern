@@ -8,7 +8,7 @@ async function exportBackup(latest:boolean) {
  const response=await request(latest?'backup/latest':'backup');
  if(!response.ok)throw new Error('Backup unavailable. Please refresh and try again.');
  const body=await response.json();
- download('opensoc-'+(latest?'snapshot':'backup')+'-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(body,null,2));
+ download('alertlantern-'+(latest?'snapshot':'backup')+'-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(body,null,2));
 }
 export function Operations({settings,log,createToken,busy,act,role}:PanelActions&{settings:Row;log:Row;createToken:()=>void}){
  const [revoke,setRevoke]=useState<Row|null>(null);

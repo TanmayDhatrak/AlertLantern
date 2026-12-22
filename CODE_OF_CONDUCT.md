@@ -1,6 +1,6 @@
 # Code of Conduct
 
-OpenSOC-AI Community welcomes people of every background and experience level. Security work depends on trust, careful handling of sensitive information and respect for one another. This code applies to everyone who takes part.
+AlertLantern welcomes people of every background and experience level. Security work depends on trust, careful handling of sensitive information and respect for one another. This code applies to everyone who takes part.
 
 ## Our standards
 
@@ -52,4 +52,4 @@ Exposed secrets or personal data will be removed as quickly as possible, whateve
 
 ## Attribution
 
-This code of conduct is written for OpenSOC-AI Community and draws on common practice in open-source codes of conduct such as the [Contributor Covenant](https://www.contributor-covenant.org/).
+This code of conduct is written for AlertLantern and draws on common practice in open-source codes of conduct such as the [Contributor Covenant](https://www.contributor-covenant.org/).

@@ -154,7 +154,7 @@ async function handle(request:Request){
     const url=new URL(request.url);
     const path=url.pathname.replace(/^\/api\//,'').replace(/\/$/,'');
     if(!/^[a-z]+(?:\/[a-zA-Z0-9_-]{1,100})?$/.test(path))throw new APIError(404,'API endpoint not found.');
-    if(path==='health'&&request.method==='GET')return json({service:'opensoc-ai',version,status:'ok',timestamp:now()});
+    if(path==='health'&&request.method==='GET')return json({service:'alertlantern',version,status:'ok',timestamp:now()});
     if(request.method!=='GET'){
       const origin=request.headers.get('origin');
       if((origin&&origin!==url.origin)||request.headers.get('sec-fetch-site')==='cross-site')
@@ -165,15 +165,15 @@ async function handle(request:Request){
     if(request.method==='GET')return await read(request,s,path,url.searchParams);
     const response=await change(request,s,path);
     if(response.ok&&path!=='investigate'&&path!=='tokens'){
-      try{await dailySnapshot(s);}catch{console.warn('OpenSOC snapshot was not completed. Review backup limits and storage.');}
+      try{await dailySnapshot(s);}catch{console.warn('AlertLantern snapshot was not completed. Review backup limits and storage.');}
       // Hosts without a timer still update: the first change after a download is due starts it in the background.
-      waitUntil(runDueFeeds(s.owner).catch(()=>console.warn('OpenSOC feed check was not completed.')));
+      waitUntil(runDueFeeds(s.owner).catch(()=>console.warn('AlertLantern feed check was not completed.')));
     }
     return response;
   }catch(e){
     if(e instanceof InvestigationInputError||e instanceof EvaluationInputError)return json({error:e.message},400);
     if(e instanceof APIError)return json({error:e.message},e.status,e.status===429?{'Retry-After':String(60-new Date().getUTCSeconds())}:{});
-    console.error('OpenSOC API request failed',e instanceof Error?e.name:'unknown');
+    console.error('AlertLantern API request failed',e instanceof Error?e.name:'unknown');
     return json({error:'The request could not be completed. Check service health and try again.'},500);
   }
 }

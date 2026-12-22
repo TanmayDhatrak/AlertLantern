@@ -1,4 +1,4 @@
-# OpenSOC-AI 2.2 API
+# AlertLantern 2.2 API
 
 Use `http://127.0.0.1:8789/api` for the [local lab](OPERATIONS.md). Paths below are relative to this base. Browser requests use an authenticated session and [workspace roles](SECURITY.md). The server selects the workspace. Send a JSON object with `Content-Type: application/json` for POST and PATCH, up to 1 MiB. DELETE needs no body. The API rejects cross-site writes and mismatched Origin headers. Responses disable caching and use JSON except for Markdown reports and the event stream.
 

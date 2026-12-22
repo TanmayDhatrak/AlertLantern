@@ -39,7 +39,7 @@ const cssRoot='dist/client/_next/static/css';
 const styles=readdirSync(cssRoot).filter(n=>n.endsWith('.css')).sort().reverse();
 if(!styles.length)throw Error('Run npm run build first');
 writeFileSync(out+'/demo.css',styles.map(n=>readFileSync(cssRoot+'/'+n,'utf8')).join('\n'));
-for(const [from,to] of [['demo/index.html','index.html'],['public/opensoc.svg','opensoc.svg'],['node_modules/sql.js/dist/sql-wasm.wasm','sql-wasm.wasm'],['node_modules/sql.js/LICENSE','sql-js-LICENSE.txt'],['data/mitre-catalog.LICENSE.txt','mitre-LICENSE.txt'],['LICENSE','LICENSE.txt'],['NOTICE','NOTICE.txt']])copyFileSync(from,out+'/'+to);
+for(const [from,to] of [['demo/index.html','index.html'],['public/alertlantern.svg','alertlantern.svg'],['node_modules/sql.js/dist/sql-wasm.wasm','sql-wasm.wasm'],['node_modules/sql.js/LICENSE','sql-js-LICENSE.txt'],['data/mitre-catalog.LICENSE.txt','mitre-LICENSE.txt'],['LICENSE','LICENSE.txt'],['NOTICE','NOTICE.txt']])copyFileSync(from,out+'/'+to);
 const notices=['react','react-dom','lucide-react','scheduler','zod'].map(pkg=>pkg+'\n'+readFileSync('node_modules/'+pkg+'/LICENSE','utf8'));
 writeFileSync(out+'/third-party.txt',notices.join('\n\n'));
 // GitHub Pages can cache the previous script and stylesheet across a release.

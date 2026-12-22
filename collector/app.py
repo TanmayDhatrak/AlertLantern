@@ -1,4 +1,4 @@
-"""Loopback-only OpenSOC collector. Secrets come from process environment."""
+"""Loopback-only AlertLantern collector. Secrets come from process environment."""
 from __future__ import annotations
 import argparse
 import asyncio
@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 import outbox
 from review import MAX_BATCH, batches, encode, event_time, prepare, review, summary
 
-app = FastAPI(title="OpenSOC-AI Collector", version="2.2.0")
+app = FastAPI(title="AlertLantern Collector", version="2.2.0")
 
 def destination() -> str:
     value = os.getenv("SOC_URL", "").rstrip("/")
@@ -120,7 +120,7 @@ async def forward(events: list[dict], transport=None) -> dict:
 
 @app.get("/health")
 def health():
-    return {"service": "opensoc-collector", "version": "2.2.0", "configured": bool(os.getenv("SOC_URL") and os.getenv("SOC_INGEST_TOKEN") and os.getenv("COLLECTOR_LOCAL_TOKEN"))}
+    return {"service": "alertlantern-collector", "version": "2.2.0", "configured": bool(os.getenv("SOC_URL") and os.getenv("SOC_INGEST_TOKEN") and os.getenv("COLLECTOR_LOCAL_TOKEN"))}
 
 @app.post("/events")
 async def events(batch: EventBatch, request: Request, authorization: str = Header(default="")):
@@ -152,7 +152,7 @@ async def send_file(path: Path, batch_size=25) -> dict:
 
 
 async def cli(argv=None) -> dict:
-    parser = argparse.ArgumentParser(description="Check, queue or send reviewed OpenSOC JSONL.")
+    parser = argparse.ArgumentParser(description="Check, queue or send reviewed AlertLantern JSONL.")
     parser.add_argument("file", type=Path, nargs="?", help="Reviewed file. Without --check or --queue, send directly.")
     parser.add_argument("--queue", type=Path, help="Dedicated local SQLite queue. Adding a file does not transmit it.")
     mode = parser.add_mutually_exclusive_group()

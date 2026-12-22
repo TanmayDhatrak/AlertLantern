@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import "./theme.css";
 
 export const metadata: Metadata = {
-  title: "OpenSOC-AI | Security Operations",
+  title: "AlertLantern | Security Operations",
   description: "Evidence-led security operations. Investigate events, correlate threats, and measure detection performance.",
   icons: {
-    icon: "/opensoc.svg",
-    shortcut: "/opensoc.svg",
+    icon: "/alertlantern.svg",
+    shortcut: "/alertlantern.svg",
   },
 };
 

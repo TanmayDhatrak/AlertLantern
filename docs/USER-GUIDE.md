@@ -1,4 +1,4 @@
-# OpenSOC-AI operator guide
+# AlertLantern operator guide
 
 ## Try a sample investigation
 

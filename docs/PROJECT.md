@@ -1,12 +1,12 @@
-# What OpenSOC-AI is for
+# What AlertLantern is for
 
-A security analyst can spend more time reconstructing an incident than investigating it. A sign-in record lives in one log, a process record in another, and the analyst's reasoning in a separate ticket. OpenSOC-AI brings the alert, the supporting records and the decision into one workspace.
+A security analyst can spend more time reconstructing an incident than investigating it. A sign-in record lives in one log, a process record in another, and the analyst's reasoning in a separate ticket. AlertLantern brings the alert, the supporting records and the decision into one workspace.
 
 The project is a defensive investigation lab for students, analysts and detection engineers. It helps people practice triage, test a detection rule and explain why they opened or dismissed a case. Every response decision stays with a person.
 
 ## A case you can investigate
 
-[Open the browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) and find **Successful login after repeated failures** in the alert queue.
+[Open the browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/alertlantern/) and find **Successful login after repeated failures** in the alert queue.
 
 | Observation | What it suggests | What you still need to verify |
 |---|---|---|

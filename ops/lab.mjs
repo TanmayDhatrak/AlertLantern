@@ -15,7 +15,7 @@ const labOwner={'oai-authenticated-user-id':'opensoc-lab','oai-authenticated-use
 function loginPage(invalid){
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OpenSOC-AI · Local lab</title>
+<title>AlertLantern · Local lab</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;
@@ -43,7 +43,7 @@ footer{margin-top:23px;text-align:center;color:#93a8be;font-size:12px}
 <header><svg width="32" height="36" aria-hidden="true" viewBox="10 6 44 54" fill="none"
   stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
   <path d="M32 10 50 17v15c0 12-9 19-18 23-9-4-18-11-18-23V17Z M23 31l6 6 12-13"/></svg>
-  <div>OpenSOC<span>-AI</span></div><small>Local lab</small></header>
+  <div>Alert<span>Lantern</span></div><small>Local lab</small></header>
 <h1>Sign in to your workspace</h1>
 <p id="hint">Use the password saved in <code>.sites-runtime/lab-password</code> in your project folder.</p>
 <form action="/_lab/login" method="post">

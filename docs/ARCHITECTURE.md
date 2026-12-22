@@ -1,4 +1,4 @@
-# OpenSOC-AI 2.2 architecture
+# AlertLantern 2.2 architecture
 
 ## Runtime
 

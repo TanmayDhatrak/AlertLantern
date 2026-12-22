@@ -1,4 +1,4 @@
-# OpenSOC-AI 2.2 · Local operations
+# AlertLantern 2.2 · Local operations
 
 ## Start the lab without Docker
 
@@ -42,7 +42,7 @@ docker compose --profile tools run --rm --volume "${file}:/review/input.jsonl:ro
 For authorized delivery, use the workstation collector described in [COLLECTOR.md](COLLECTOR.md). For a **local lab only** set SOC_URL to `http://127.0.0.1:8789`, SOC_SITE_BEARER to the lab secret and SOC_INGEST_TOKEN to a token issued inside this local lab. Never reuse production credentials here. The gateway sends the ingestion token to the API for validation and does not forward the lab password. When changing destinations, create a separate queue. The queue is a plaintext SQLite file containing reviewed data. Store it in an access-restricted folder outside the repository.
 
 ```powershell
-$queue = Join-Path $env:LOCALAPPDATA 'opensoc-reviewed.sqlite'
+$queue = Join-Path $env:LOCALAPPDATA 'alertlantern-reviewed.sqlite'
 collector\.venv\Scripts\python.exe ops\drain.py $queue
 ```
 
@@ -61,14 +61,14 @@ Use the owner-only backup download for a fresh portable export. It excludes API 
 For optional periodic **local lab** snapshots set `$env:LAB_BACKUP_HOURS='24'` before starting Compose. Values 1–596 run at startup and at that hourly interval while the lab is running. Zero is disabled. Local snapshots live under `/var/lib/opensoc/backups` inside the data volume. After each successful write the lab warns on its console when generated local snapshots total 512 MiB or more. The warning leaves every file in place. Check free space and confirm a separate copy restores successfully before archiving older snapshots. Snapshot errors appear on the dashboard service's console. Copy successful backups to an independently protected, encrypted location outside the volume. Never commit these records.
 
 ```powershell
-docker compose cp dashboard:/var/lib/opensoc/backups "$env:LOCALAPPDATA\opensoc-snapshots"
+docker compose cp dashboard:/var/lib/opensoc/backups "$env:LOCALAPPDATA\alertlantern-snapshots"
 ```
 
 Validate a downloaded or copied JSON file before relying on it. Set `$snapshot` to its absolute path. The first command tests restoration in memory. The second writes a **new**, offline SQLite file without overwriting existing data. Use Python 3.11+ on a filesystem supporting hard links.
 
 ```powershell
 python -B ops/restore.py $snapshot
-python -B ops/restore.py $snapshot --output "$env:LOCALAPPDATA\opensoc-recovery.sqlite"
+python -B ops/restore.py $snapshot --output "$env:LOCALAPPDATA\alertlantern-recovery.sqlite"
 ```
 
 The tool checks the export shape, table set, required fields, parseable JSON columns, unique keys, linked records and SQLite integrity. It prints counts and a SHA-256 digest. Compare that digest with an independently preserved copy. Structural checks cannot prove authenticity or detect every omission. Exported records are assigned the offline owner. The offline copy cannot verify source audit signatures without the original identity and key. Never replace a running D1 database with this file. Live recovery requires a separately reviewed migration and freshly issued credentials.

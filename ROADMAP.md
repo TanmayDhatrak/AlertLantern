@@ -1,4 +1,4 @@
-# OpenSOC-AI roadmap
+# AlertLantern roadmap
 
 The interactive lab supports alert triage, case work and offline recovery. This page separates what is built from what is still open. The open goals welcome contributions.
 

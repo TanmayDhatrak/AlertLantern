@@ -14,7 +14,7 @@ if ($LogName -eq 'System' -and -not $CheckOnly) { throw 'System is available for
 if (-not $CheckOnly -and (Test-Path -LiteralPath $OutputPath)) { throw 'Choose a new output file.' }
 
 # Restrict the fields we read. Never render free-form Windows messages or export raw XML.
-function ConvertTo-OpenSocEvent {
+function ConvertTo-AlertLanternEvent {
     param($Record)
     [xml]$eventXml = $Record.ToXml()
     $fields = @{}
@@ -45,7 +45,7 @@ $readCount = 0
 try {
     $records = @(Get-WinEvent -FilterHashtable $filter -MaxEvents $MaxEvents | ForEach-Object {
         $readCount += 1
-        ConvertTo-OpenSocEvent -Record $_
+        ConvertTo-AlertLanternEvent -Record $_
     })
 } catch {
     throw "Cannot read $LogName. Check access and event availability. Records read: $readCount."

@@ -1,4 +1,4 @@
-# OpenSOC-AI investigator
+# AlertLantern investigator
 
 ## Using the investigator
 

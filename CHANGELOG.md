@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Renamed the project from OpenSOC-AI to AlertLantern. Existing backups, collector queues and lab data keep working, so the backup format, the lab account and the container volume keep their earlier internal names.
 - Added per-account and per-host behaviour baselines: unusual hours, unfamiliar hosts and first-seen processes, with a cold-start minimum and evidence that stays below the alert threshold on its own.
 - Added 72-hour multi-stage chains: three alerts sharing a host or account across three ATT&CK tactics add explained chain evidence.
 - The investigator reports why each answer used its route and cites the recorded signals, techniques or counts behind each suggested step. It also recognizes behaviour and chain signals.
