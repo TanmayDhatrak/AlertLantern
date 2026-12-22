@@ -5,6 +5,7 @@ import { contextSignals, indicatorSignals } from "./context-signals";
 import { flowSignal } from "./flow-model";
 import { behaviorSignals, type BaselineHistory } from "./behavior";
 import { chainSignal, type PriorAlert } from "./chains";
+import type { HostVolume } from "./host-volume";
 import model from "../data/baseline-model.json" with { type: "json" };
 const secretKey = /password|passwd|secret|authorization|api[_-]?key|access[_-]?token|cookie|private[_-]?key/i;
 export function redactString(s: string): string {
@@ -78,7 +79,7 @@ export function severityFor(risk:number){return risk>=90?'critical':risk>=75?'hi
 export const COMPONENTS=['rules','sensor','ml','flow','correlation','anomaly','intelligence','behavior','chain'] as const;
 export const component=(e:Evidence)=>e.title==='Network flow needs review'?'flow':e.engine;
 // `disabled` exists for evaluation ablation only. Intake never passes it.
-export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicators:Indicator[]=[], baseline:BaselineHistory[]=[], priorAlerts:PriorAlert[]=[], disabled:ReadonlySet<string>=new Set()):Finding {
+export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicators:Indicator[]=[], baseline:BaselineHistory[]=[], priorAlerts:PriorAlert[]=[], disabled:ReadonlySet<string>=new Set(), hostVolume?:HostVolume):Finding {
   const found:Evidence[]=[];
   // Drop disabled engines as evidence is produced, so dependent engines see the reduced evidence.
   const evidence={push:(...items:Evidence[])=>found.push(...items.filter(e=>!disabled.has(component(e)))),
@@ -95,7 +96,7 @@ export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicato
   const flow = flowSignal(event);
   if (flow) evidence.push(flow);
   evidence.push(...contextSignals(event, recent, flaggedProcess), ...indicatorSignals(event, indicators),
-    ...behaviorSignals(event, baseline));
+    ...behaviorSignals(event, baseline), ...(hostVolume?.signal(event) ?? []));
   // Only technique-bearing findings join a multi-stage chain; behaviour context alone never does.
   evidence.push(...chainSignal(event, [...new Set(evidence.flatMap(e=>e.technique?[e.technique]:[]))], priorAlerts));
   const engines=new Set(found.map(e=>e.engine));

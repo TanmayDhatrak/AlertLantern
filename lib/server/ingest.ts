@@ -3,6 +3,7 @@ import {WINDOW_MS,identity} from '../context-signals';
 import {BASELINE_DAYS,type BaselineHistory} from '../behavior';
 import {BaselineIndex} from './baseline-index';
 import {CHAIN_HOURS,type PriorAlert} from '../chains';
+import {HostVolume,dayOf,hostKey,type HostDay} from '../host-volume';
 import type {SecurityEvent, Indicator} from '../types';
 import {APIError,db,id,now,rows,sql,write,type Session} from './core';
 // Sampling the latest rows can miss earlier activity. Keep the scope and row limits explicit.
@@ -19,6 +20,28 @@ async function baselineHistory(owner:string,sample:boolean,events:SecurityEvent[
   }
  }
  return out;
+}
+// Hourly host counts from 30 days before the batch up to its last day: at most one row per host and day.
+const HOURS=Array.from({length:24},(_,h)=>'h'+h);
+async function hostVolume(owner:string,sample:boolean,events:SecurityEvent[]):Promise<HostVolume>{
+ const hosts=[...new Set(events.map(e=>hostKey(e.host)).filter(Boolean))],stored:HostDay[]=[];
+ const from=dayOf(events[0].timestamp,BASELINE_DAYS),to=dayOf(events[events.length-1].timestamp);
+ for(let start=0;start<hosts.length;start+=40){
+  const chunk=hosts.slice(start,start+40);
+  const found=await rows(`SELECT host,day,${HOURS.join(',')} FROM host_days WHERE owner=? AND sample=? AND host IN (${chunk.map(()=>'?').join(',')}) AND day>=? AND day<=?`,owner,sample?1:0,...chunk,from,to);
+  stored.push(...found.map(r=>({host:r.host,day:r.day,hours:HOURS.map(h=>Number(r[h]))})));
+ }
+ return new HostVolume(stored);
+}
+// Stored with the events in one batch, so a rejected or repeated batch never changes the counts.
+function hostCountStatements(owner:string,sample:boolean,volume:HostVolume,first:string){
+ const added=volume.additions();
+ if(!added.length)return [];
+ const scope=sample?1:0,hosts=[...new Set(added.map(a=>a.host))];
+ // Drop days past the baseline period. A future-dated event must not clear current history.
+ const cutoff=dayOf(first<now()?first:now(),BASELINE_DAYS);
+ return [sql(`INSERT INTO host_days(owner,sample,host,day,${HOURS.join(',')}) SELECT ?,?,json_extract(value,'$.host'),json_extract(value,'$.day'),${HOURS.map((_,h)=>`json_extract(value,'$.hours[${h}]')`).join(',')} FROM json_each(?) WHERE true ON CONFLICT(owner,sample,host,day) DO UPDATE SET ${HOURS.map(h=>`${h}=host_days.${h}+excluded.${h}`).join(',')}`,owner,scope,JSON.stringify(added)),
+  sql('DELETE FROM host_days WHERE owner=? AND sample=? AND host IN (SELECT value FROM json_each(?)) AND day<?',owner,scope,JSON.stringify(hosts),cutoff)];
 }
 // Earlier alerts on the batch's hosts or accounts for multi-stage chains, same owner and scope.
 async function priorAlerts(owner:string,sample:boolean,events:SecurityEvent[]):Promise<PriorAlert[]>{
@@ -45,16 +68,17 @@ export async function ingest(session:Session,input:Record<string,unknown>[],samp
  const recent:SecurityEvent[]=stored.map(r=>({...r,raw:{},sample:!!r.sample} as SecurityEvent));
  // Expired or retired indicators stop matching new intake. They stay stored for audit and backups.
  const intel=sample?[]:await rows('SELECT value,type,note,source FROM indicators WHERE owner=? AND (expires_at IS NULL OR expires_at>?)',owner,now()) as Indicator[];
- const baseline=new BaselineIndex(await baselineHistory(owner,sample,events)),chain=await priorAlerts(owner,sample,events);
+ const baseline=new BaselineIndex(await baselineHistory(owner,sample,events)),chain=await priorAlerts(owner,sample,events),volume=await hostVolume(owner,sample,events);
  const keys=events.flatMap(e=>e.idempotency?[e.idempotency]:[]);const seen=new Set<string>();
  for(let start=0;start<keys.length;start+=90){const chunk=keys.slice(start,start+90);const old=await rows(`SELECT idempotency FROM events WHERE owner=? AND idempotency IN (${chunk.map(()=>'?').join(',')})`,owner,...chunk);old.forEach(e=>seen.add(e.idempotency));}
  const statements:D1PreparedStatement[]=[];const results:unknown[]=[];let alertCount=0,duplicates=0;
  for(const event of events){if(event.idempotency&&seen.has(event.idempotency)){duplicates++;continue;}if(event.idempotency)seen.add(event.idempotency);
-  event.id=id();const finding=analyze(event,recent,intel,baseline.forEvent(event),chain);recent.push(event);baseline.add(event);
+  event.id=id();const finding=analyze(event,recent,intel,baseline.forEvent(event),chain,undefined,volume);recent.push(event);baseline.add(event);volume.add(event);
   statements.push(db().prepare('INSERT INTO events (id,owner,received_at,timestamp,source,host,user,action,outcome,src_ip,dst_ip,process,command,message,raw,sample,risk,severity,techniques,evidence,idempotency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(event.id,owner,now(),event.timestamp,event.source,event.host,event.user,event.action,event.outcome,event.src_ip,event.dst_ip,event.process,event.command,event.message,JSON.stringify(event.raw),event.sample?1:0,finding.risk,finding.severity,JSON.stringify(finding.techniques),JSON.stringify(finding.evidence),event.idempotency||null));
   if(finding.risk>=55){alertCount++;const alertId=id();chain.push({id:alertId,title:finding.title,timestamp:event.timestamp,host:event.host,user:event.user,techniques:finding.techniques,sample:event.sample});statements.push(db().prepare('INSERT INTO alerts (id,owner,event_id,created_at,title,severity,risk,status,evidence,techniques,summary) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(alertId,owner,event.id,now(),finding.title,finding.severity,finding.risk,'open',JSON.stringify(finding.evidence),JSON.stringify(finding.techniques),finding.summary));}
   results.push({id:event.id,risk:finding.risk,severity:finding.severity});
  }
+ if(statements.length)statements.push(...hostCountStatements(owner,sample,volume,events[0].timestamp));
  if(session.role==='collector')statements.push(sql('UPDATE api_tokens SET last_used=? WHERE owner=? AND id=? AND revoked=0',now(),owner,session.actor.slice(6)));
  if(statements.length){
    try{await write(session,sample?'samples.imported':'events.ingested',results.length+' events, '+alertCount+' alerts, '+duplicates+' duplicates.',statements);}

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import catalog from '../data/mitre-catalog.json';
 import { analyze, component, COMPONENTS, normalize } from './engine';
 import { BASELINE_DAYS, type BaselineHistory } from './behavior';
+import { HostVolume } from './host-volume';
 import { CHAIN_HOURS, chainLinks, tacticsFor, type PriorAlert } from './chains';
 import { WINDOW_MS } from './context-signals';
 import { fieldValue } from './event-fields';
@@ -150,7 +151,8 @@ function prepare(input: unknown, index: number) {
 }
 
 // Per-sequence history, pruned by time. Pruning matches the windows each engine already applies.
-type History = { recent: SecurityEvent[]; baseline: BaselineHistory[]; alerts: PriorAlert[] };
+type History = { recent: SecurityEvent[]; baseline: BaselineHistory[]; alerts: PriorAlert[]; volume: HostVolume };
+const emptyHistory = (): History => ({ recent: [], baseline: [], alerts: [], volume: new HostVolume() });
 function prune<T extends { timestamp: string }>(list: T[], from: number) {
   let drop = 0;
   while (drop < list.length && Date.parse(list[drop].timestamp) < from) drop++;
@@ -180,7 +182,7 @@ export function evaluate(fixtures: unknown, input: EvaluationOptions = {}, maxFi
   for (const f of ordered) {
     const { index, label, event, sequence, techniques, indicators } = f;
     if (f.incident) incidents.set(event.id!, f.incident);
-    const h = sequence ? history.get(sequence) ?? { recent: [], baseline: [], alerts: [] } : { recent: [], baseline: [], alerts: [] };
+    const h = (sequence ? history.get(sequence) : undefined) ?? emptyHistory();
     if (sequence) history.set(sequence, h);
     prune(h.recent, f.time - WINDOW_MS);
     if (full) {
@@ -188,7 +190,7 @@ export function evaluate(fixtures: unknown, input: EvaluationOptions = {}, maxFi
       prune(h.alerts, f.time - CHAIN_HOURS * 3_600_000);
     }
     const start = performance.now();
-    const finding = analyze(event, h.recent, indicators, full ? h.baseline : [], full ? h.alerts : [], disabled);
+    const finding = analyze(event, h.recent, indicators, full ? h.baseline : [], full ? h.alerts : [], disabled, full ? h.volume : undefined);
     const elapsed = performance.now() - start;
     const predicted = finding.risk >= 55;
     const chained = finding.evidence.some(e => e.engine === 'chain');
@@ -198,6 +200,7 @@ export function evaluate(fixtures: unknown, input: EvaluationOptions = {}, maxFi
       h.recent.push(event);
       if (full) {
         h.baseline.push(event);
+        h.volume.add(event);
         if (predicted) h.alerts.push({ id: event.id!, title: finding.title, timestamp: event.timestamp, host: event.host,
           user: event.user, techniques: finding.techniques, sample: event.sample });
       }

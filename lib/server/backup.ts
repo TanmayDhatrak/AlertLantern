@@ -1,4 +1,5 @@
 import {env} from 'cloudflare:workers';
+import {dayOf} from '../host-volume';
 import {APIError,config,db,decode,digest,now,sql,write,type Row,type Session} from './core';
 
 const tables=['events','alerts','cases','indicators','benchmarks','audit'] as const;
@@ -87,7 +88,9 @@ export async function dailySnapshot(s:Session){
     await write(s,'retention.sweep','Protected snapshot verified. Retention window '+days+' days.',[
       sql('DELETE FROM events WHERE owner=? AND id IN (SELECT e.id FROM events e WHERE e.owner=? AND e.sample=0 '+
       'AND e.timestamp<? AND e.received_at<? AND NOT EXISTS (SELECT 1 FROM alerts a WHERE a.event_id=e.id AND a.owner=e.owner) '+
-      'ORDER BY e.received_at LIMIT 500)',s.owner,s.owner,cutoff,cutoff)
+      'ORDER BY e.received_at LIMIT 500)',s.owner,s.owner,cutoff,cutoff),
+      // Host counts are derived from events, so they follow the same window.
+      sql('DELETE FROM host_days WHERE owner=? AND sample=0 AND day<?',s.owner,dayOf(cutoff))
     ]);
   }
 }

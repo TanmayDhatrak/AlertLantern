@@ -4,7 +4,7 @@ import type { ApiBody, Row } from './api-types';
 import {env} from 'cloudflare:workers';
 import {GET,POST,PATCH,DELETE} from '../app/api/[...path]/route';
 import {parseFeed} from '../lib/server/intelligence';
-import {row,sql,write} from '../lib/server/core';
+import {row,rows,run,sql,write} from '../lib/server/core';
 import {dailySnapshot,retentionDays} from '../lib/server/backup';
 
 const cfg=env as unknown as Row;
@@ -189,8 +189,14 @@ test('export excludes authorization data, snapshot is owner-scoped, and only ver
     await sql("UPDATE events SET received_at='2020-01-01T00:00:00Z',timestamp='2020-01-01T00:00:00Z' WHERE owner=?",owner).run();
     cfg.SOC_RETENTION_DAYS='30';
     files.clear();
+    // Host counts follow the same window, in this workspace and live scope only.
+    const kept=new Date().toISOString().slice(0,10);
+    for(const [who,sample,day] of [[owner,0,'2020-01-01'],[owner,0,kept],[owner,1,'2020-01-01'],['backup-other',0,'2020-01-01']])
+      await run('INSERT INTO host_days(owner,sample,host,day,h1) VALUES(?,?,?,?,2)',who,sample,'retention-host',day);
     await dailySnapshot({owner,actor:owner,role:'owner'});
     assert.equal((await a('events')).body.total,1);
     assert.equal((await a('alerts')).body.total,1);
+    assert.deepEqual((await rows("SELECT owner,sample,day FROM host_days WHERE host='retention-host' ORDER BY owner,sample")).map(r=>[r.owner,r.sample,r.day]),
+      [['backup-other',0,'2020-01-01'],[owner,0,kept],[owner,1,'2020-01-01']]);
   }finally{delete cfg.BUCKET;delete cfg.SOC_RETENTION_DAYS;}
 });

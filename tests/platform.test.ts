@@ -5,6 +5,7 @@ import './chains.test';
 import './feeds.test';
 import './harness.test';
 import './graph.test';
+import './host-volume.test';
 import './evaluation.test';
 import './flow.test';
 import './investigator.test';

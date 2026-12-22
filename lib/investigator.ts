@@ -41,7 +41,8 @@ const additionalSignals = [
   'Network sensor alert', 'Suspicious language baseline', 'Network flow needs review',
   'Threat indicator match',
   'Activity outside this account\'s usual hours', 'Account active on an unfamiliar host',
-  'First-seen process on this host', 'Unusual event volume for this account', 'Multi-stage activity across related alerts'
+  'First-seen process on this host', 'Unusual event volume for this account', 'Unusual event volume on this host',
+  'Multi-stage activity across related alerts'
 ];
 const titles = new Set([...rules.map(r => r.title), ...additionalSignals]);
 const count = z.number().int().min(0).max(10000);
@@ -124,9 +125,9 @@ function checkList(p:Packet):Check[] {
   const behaviour = cite('Activity outside this account\'s usual hours','Account active on an unfamiliar host','First-seen process on this host');
   if (behaviour.length)
     add('Confirm the account holder\'s schedule, host assignment and recent software changes before treating the deviation as hostile.', behaviour);
-  const volume = cite('Unusual event volume for this account');
+  const volume = cite('Unusual event volume for this account','Unusual event volume on this host');
   if (volume.length)
-    add('Check scheduled jobs, log replays and collector backlogs for this account before treating the volume as hostile.', volume);
+    add('Check scheduled jobs, log replays and collector backlogs for this account or host before treating the volume as hostile.', volume);
   if (p.window.processes) add('Verify the parent process, software publisher and initiating session in endpoint records.', ['window.processes']);
   const model = cite('Suspicious language baseline','Network flow needs review');
   if (model.length) add('Verify the model signal independently using endpoint or network telemetry before changing severity.', model);

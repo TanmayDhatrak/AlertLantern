@@ -82,7 +82,8 @@ async function change(request:Request,s:Session,path:string){
       await write(s,'samples.deleted','Removed labeled sample events and their alerts.',[
         sql('UPDATE cases SET sample=1 WHERE owner=? AND sample IS NULL AND id IN (SELECT a.case_id FROM '+joins+' WHERE a.owner=? AND e.sample=1)',owner,owner),
         sql('DELETE FROM alerts WHERE owner=? AND event_id IN (SELECT id FROM events WHERE owner=? AND sample=1)',owner,owner),
-        sql('DELETE FROM events WHERE owner=? AND sample=1',owner)
+        sql('DELETE FROM events WHERE owner=? AND sample=1',owner),
+        sql('DELETE FROM host_days WHERE owner=? AND sample=1',owner)
       ]);
     }else if(kind==='tokens'&&key){
       await write(s,'token.revoked',key,[sql('UPDATE api_tokens SET revoked=1 WHERE id=? AND owner=?',key,owner)]);

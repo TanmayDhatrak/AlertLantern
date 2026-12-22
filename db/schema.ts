@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, primaryKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const events = sqliteTable("events", {
   id: text("id").primaryKey(), owner: text("owner").notNull(),
@@ -53,6 +53,16 @@ export const benchmarks = sqliteTable("benchmarks", {
   id: text("id").primaryKey(), owner: text("owner").notNull(),
   timestamp: text("timestamp").notNull(), dataset: text("dataset").notNull(), result: text("result").notNull(),
 });
+
+// Hourly event counts per host for the volume baseline: one row per UTC day with a column per hour.
+// Derived from intake, so backups leave it out.
+const hour = (h: number) => integer("h" + h).notNull().default(0);
+export const hostDays = sqliteTable("host_days", {
+  owner: text("owner").notNull(), sample: integer("sample").notNull(), host: text("host").notNull(), day: text("day").notNull(),
+  h0: hour(0), h1: hour(1), h2: hour(2), h3: hour(3), h4: hour(4), h5: hour(5), h6: hour(6), h7: hour(7),
+  h8: hour(8), h9: hour(9), h10: hour(10), h11: hour(11), h12: hour(12), h13: hour(13), h14: hour(14), h15: hour(15),
+  h16: hour(16), h17: hour(17), h18: hour(18), h19: hour(19), h20: hour(20), h21: hour(21), h22: hour(22), h23: hour(23),
+}, t => [primaryKey({ columns: [t.owner,t.sample,t.host,t.day] })]);
 
 export const requestWindows = sqliteTable("request_windows", {
   bucket: text("bucket").primaryKey(), minute: integer("minute").notNull(), hits: integer("hits").notNull(),
