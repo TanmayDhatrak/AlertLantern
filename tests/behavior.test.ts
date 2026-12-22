@@ -168,12 +168,13 @@ test("indexed history gives the same volume evidence as the full history", () =>
   assert.equal(flagged, 1);
 });
 
+type StoredEvent = { message: string; evidence: string | { title: string }[] };
 test("ingest flags one event in a high-volume batch, using stored history from the same workspace", async () => {
   const call = async (owner: string, url: string, data?: object) => {
     const init = { method: data ? "POST" : "GET", headers: { "oai-authenticated-user-id": owner, "content-type": "application/json" },
       body: data ? JSON.stringify(data) : undefined };
     const r = await (data ? POST : GET)(new Request("https://example.test/api/" + url, init));
-    return r.json() as Promise<any>;
+    return r.json() as Promise<{ ingested: number; events: StoredEvent[] }>;
   };
   const row = (timestamp: string, key: string, user = "analyst") => ({ timestamp, source: "windows", host: "lab-host-01", user,
     action: "authentication", outcome: "success", message: "synthetic volume " + key, idempotency_key: key });
@@ -181,8 +182,8 @@ test("ingest flags one event in a high-volume batch, using stored history from t
   const batch = Array.from({ length: 20 }, (_, i) => row(new Date(Date.parse(day(6, 10)) + i * 60_000).toISOString(), "volume-burst-" + i));
   const flagged = async (owner: string) => {
     const events = (await call(owner, "events?scope=live&q=volume-burst&limit=100")).events;
-    return events.filter((e: any) => (typeof e.evidence === "string" ? JSON.parse(e.evidence) : e.evidence)
-      .some((x: any) => x.title === VOLUME)).map((e: any) => e.message);
+    return events.filter(e => (typeof e.evidence === "string" ? JSON.parse(e.evidence) as { title: string }[] : e.evidence)
+      .some(x => x.title === VOLUME)).map(e => e.message);
   };
   assert.equal((await call("volume-a", "ingest", { events: history })).ingested, 25);
   assert.equal((await call("volume-a", "ingest", { events: batch })).ingested, 20);

@@ -147,7 +147,7 @@ test("the watchlist labels each indicator active, expired or retired, matching w
   assert.equal(refreshed.body.retired, 1);
   await run("UPDATE indicators SET expires_at=? WHERE owner=? AND value=?", "2000-01-01T00:00:00.000Z", "feed-status", "192.0.2.63");
   const rows = byValue((await a("intelligence")).body.indicators);
-  assert.deepEqual(Object.fromEntries(Object.entries(rows).map(([v, r]: [string, any]) => [v, r.status])), {
+  assert.deepEqual(Object.fromEntries(Object.entries(rows as Record<string, { status: string }>).map(([v, r]) => [v, r.status])), {
     "192.0.2.60": "active", "192.0.2.61": "active", "192.0.2.62": "retired", "192.0.2.63": "expired", "192.0.2.64": "active" });
   assert.equal(rows["192.0.2.62"].source, "Synthetic Feed S", "retired entries keep their source for audit");
   // The label agrees with matching: only active entries produce intelligence evidence.
@@ -156,7 +156,7 @@ test("the watchlist labels each indicator active, expired or retired, matching w
   await a("ingest", { events: Object.keys(rows).map((ip, i) => event(ip, "feed-status-" + i)) });
   for (const [i, ip] of Object.keys(rows).entries()) {
     const e = (await a("events?scope=live&q=feed-status-" + i)).body.events[0];
-    const engines = (typeof e.evidence === "string" ? JSON.parse(e.evidence) : e.evidence).map((x: any) => x.engine);
+    const engines = (typeof e.evidence === "string" ? JSON.parse(e.evidence) : e.evidence).map((x: { engine: string }) => x.engine);
     assert.equal(engines.includes("intelligence"), rows[ip].status === "active", ip + " is " + rows[ip].status);
   }
   // Re-adding a retired value through a later refresh makes it active again.

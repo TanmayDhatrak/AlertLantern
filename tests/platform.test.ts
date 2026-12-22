@@ -47,8 +47,8 @@ test('private sample history is excluded from live alerts and evidence timelines
  const evidence=(await call('investigate','POST',{alert_id:alert.id},owner)).body;
  assert.equal(evidence.timeline.length,2);
  // Each cited record is one of the events shown in this investigation's timeline.
- const shown=new Set(evidence.timeline.map((item:any)=>item.id));
- for(const source of Object.values(evidence.sources) as any[])
+ const shown=new Set(evidence.timeline.map((item:{id:string})=>item.id));
+ for(const source of Object.values(evidence.sources) as {kind:string;ids:string[]}[])
   for(const id of source.ids)assert.ok(source.kind==='alert'||shown.has(id),id);
  assert.deepEqual(evidence.sources['window.events'].ids.sort(),[...shown].sort());
  assert.ok(evidence.timeline.every((item:any)=>item.message.startsWith('separate')));
