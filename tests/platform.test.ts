@@ -12,6 +12,7 @@ import './investigator.test';
 import './review-text.test';
 import './indicators-view.test';
 import './workspace.test';
+import './demo.test';
 import assert from 'node:assert/strict';
 import type { ApiBody, Row } from './api-types';
 import {normalize,analyze,redact,parseCSV,matchesRule} from '../lib/engine';

@@ -101,7 +101,7 @@ Use clearly fake values. Never test with a real key or password, even an expired
 - Use made-up names such as `lab-host-01` and `analyst`. Do not copy names from a real organization.
 - Fix timestamps in tests instead of using the current time, so results do not change from day to day.
 - Give events stable `idempotency_key` values when duplicate handling matters.
-- The built-in dataset is in `lib/samples.ts`. Many tests count its 44 events and 10 alerts, so prefer a new fixture over changing the shared samples.
+- The built-in dataset is in `lib/samples.ts`. Many tests count its 44 events and 10 alerts, so prefer a new fixture over changing the shared samples. The browser demo adds its own events from `demo/events.ts`.
 - Do not add public dataset files such as UNSW-NB15 CSVs. They are excluded, and their own terms apply. See [the flow model card](docs/FLOW-MODEL.md).
 
 ## Privacy

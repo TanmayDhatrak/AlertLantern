@@ -5,6 +5,7 @@ import {Badge,download,date,type Row} from './widgets';
 import {Pagination} from './analytics';
 import {api,parameters,type Detail,type Filters,type PanelActions,type Scope} from './workspace';
 import {entryLabel} from './drawer-history';
+import {edgePath} from './graph-path';
 import {routeText,sourceLinks} from './review-text';
 
 type Actions=PanelActions & {
@@ -205,7 +206,8 @@ function AlertGraph({graph,current,open,busy}:{graph:Row;current:string;open:(ki
     <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
      {edges.map(e=>{const a=placed.get(e.from),b=placed.get(e.to);if(!a||!b)return null;
       const lit=active===e.from||active===e.to;
-      return <line key={e.from+e.to} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={(lit?'is-active':'')+(weak(e)?' is-weak':'')}/>;})}
+      const others=[...placed].filter(([id])=>id!==e.from&&id!==e.to).map(([,p])=>p);
+      return <path key={e.from+e.to} d={edgePath(a,b,others)} className={(lit?'is-active':'')+(weak(e)?' is-weak':'')}/>;})}
     </svg>
     <span className="graph-node is-current" style={{left:'50%',top:'50%'}} aria-hidden="true" title="Current alert"/>
     {others.map(n=>{const p=placed.get(n.id)!;return <button key={n.id} type="button" disabled={busy}

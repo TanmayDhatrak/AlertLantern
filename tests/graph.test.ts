@@ -6,6 +6,7 @@ import { run } from "../lib/server/core";
 import { fileHashes, sourceAddress } from "../lib/link-keys";
 import { expandGraph, reasons, GRAPH_MAX_NODES, type GraphNode } from "../lib/server/graph";
 import { entryLabel, jumpTo, pushEntry, HISTORY_LIMIT } from "../app/drawer-history";
+import { edgePath, type Point } from "../app/graph-path";
 
 // Synthetic alerts only. Hosts and accounts are invented.
 const t = (hours: number) => new Date(Date.UTC(2026, 3, 6, 8) + hours * 3_600_000).toISOString();
@@ -166,4 +167,26 @@ test("the graph API links by source address and file hash, after host and accoun
   const busy = await graphFor("graph-busy", "host-busy");
   const direct = (busy.graph.edges as Row[]).filter(e => e.reasons.some((r: Row) => r.type === "account"));
   assert.equal(direct.length, 1, "the account link is kept");
+});
+
+test("graph lines curve around alerts they do not connect", () => {
+  // Measured from the drawn path itself, so the test does not trust the helper's own arithmetic.
+  const nearest = (path: string, p: Point) => {
+    const v = path.match(/-?[\d.]+/g)!.map(Number);
+    const [a, c, b] = path.includes("Q") ? [v.slice(0, 2), v.slice(2, 4), v.slice(4)] : [v.slice(0, 2), [(v[0] + v[2]) / 2, (v[1] + v[3]) / 2], v.slice(2)];
+    return Math.min(...Array.from({ length: 201 }, (_, i) => i / 200).map(k => Math.hypot(...[0, 1].map(d =>
+      (1 - k) ** 2 * a[d] + 2 * k * (1 - k) * c[d] + k * k * b[d] - [p.x, p.y][d]) as [number, number])));
+  };
+  const centre = { x: 50, y: 50 };
+  assert.equal(edgePath(centre, { x: 50, y: 24 }, [{ x: 73, y: 37 }]), "M50 50L50 24", "a clear line stays straight");
+  // The demo's own case: alert 1 above, alert 4 below and alert 7 beyond it.
+  const four = { x: 50, y: 76 }, around = edgePath({ x: 50, y: 24 }, { x: 50, y: 92 }, [centre, four]);
+  assert.ok(nearest(around, centre) >= 5 && nearest(around, four) >= 5, around);
+  for (let size = 2; size <= 10; size++) {
+    const ring = Array.from({ length: size }, (_, i) => ({ x: 50 + 26 * Math.cos(i / size * Math.PI * 2), y: 50 + 26 * Math.sin(i / size * Math.PI * 2) }));
+    for (const a of ring) for (const b of ring) if (a !== b) {
+      const path = edgePath(a, b, [centre, ...ring.filter(p => p !== a && p !== b)]);
+      assert.ok(nearest(path, centre) >= 5, size + " " + path);
+    }
+  }
 });

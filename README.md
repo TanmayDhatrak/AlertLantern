@@ -12,7 +12,7 @@ Security events often arrive as isolated rows. A failed login, a later success a
 
 ## Try your first investigation
 
-The [browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) loads **44 synthetic events, 10 alerts and 4 hosts**. No sign-in or installation is required. Each tab uses its own in-memory SQLite database. Reload to reset your work. Use synthetic examples only.
+The [browser demo](https://tanmaydhatrak.github.io/TanmayPortfolio/opensoc/) loads **78 synthetic events, 13 alerts and 6 hosts**. No sign-in or installation is required. Each tab uses its own in-memory SQLite database. Reload to reset your work. Use synthetic examples only.
 
 1. Open **Alert queue** and select **Successful login after repeated failures**.
 2. Select **Review evidence**. Compare the six failures and the subsequent success with the host timeline. Ask “What evidence is missing?”

@@ -2,6 +2,8 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import Console from '../app/console';
 import {POST} from '../app/api/[...path]/route';
+import {ingest} from '../lib/server/ingest';
+import {demoEvents} from './events';
 import {openDB} from './store';
 
 async function call(path,options={},actor='guest'){
@@ -17,6 +19,8 @@ export function demoRequest(path,options){return call(path,options);}
 const root=document.querySelector('#root');
 async function main(){
   await openDB();
+  // Older demo-only events first, so the shared samples stay at the top of the newest alerts.
+  await ingest({owner:'sample',actor:'sample',role:'owner'},demoEvents(),true);
   const seeded=await call('/api/samples',{method:'POST',headers:{'content-type':'application/json'},body:'{}'},'sample');
   if(!seeded.ok)throw Error('Sample setup failed');
   createRoot(root).render(<Console user={{name:'Guest analyst',email:'guest@example.invalid'}}/>);

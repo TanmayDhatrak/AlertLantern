@@ -264,9 +264,9 @@
 .drawer-trail [aria-current]{color:var(--soft-text)}
 .alert-graph-map{position:relative;width:100%;max-width:300px;aspect-ratio:1;margin:4px auto 12px}
 .alert-graph-map svg{position:absolute;inset:0;width:100%;height:100%}
-.alert-graph-map line{stroke:#478b8c;stroke-width:.6}
-.alert-graph-map line.is-weak{stroke-dasharray:2 1.6}
-.alert-graph-map line.is-active{stroke:var(--accent);stroke-width:1.4}
+.alert-graph-map path{fill:none;stroke:#478b8c;stroke-width:.6}
+.alert-graph-map path.is-weak{stroke-dasharray:2 1.6}
+.alert-graph-map path.is-active{stroke:var(--accent);stroke-width:1.4}
 .graph-node{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
  font:600 12px/1 inherit;color:#e8f1f8;background:#2b4154;border:1.5px solid #96a8be;cursor:pointer;padding:0}
 .graph-node.critical,.graph-node.high{border-color:#e0795d}

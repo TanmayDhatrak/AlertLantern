@@ -15,6 +15,8 @@
 - Added a host volume baseline. It flags the event that first takes a host's current UTC hour well above its own busiest earlier hour. Hourly counts are kept in a new `host_days` table, so apply migration `0003_host_days.sql` before deploying.
 - Fixed the alert search inside a case so results from an earlier search never appear under a newer one, and the activity chart now moves to the next hour while the page stays open.
 - The related alert graph also links alerts by source IP and file hash. These links are drawn dashed, give way to host and account links when an alert has more than 10 neighbours, and never change an alert's risk. Loopback and link-local addresses, import hashes and empty files are ignored.
+- Lines in the related alert graph curve around alerts they do not connect. A straight line used to run under the current alert and could hide its dashed links.
+- The browser demo loads 34 more synthetic events that show an unusually busy host and alerts linked only by an address or a file. The shared sample set in the lab still has 44 events.
 
 ## Community launch
 
