@@ -220,8 +220,10 @@ async function rank(target:Endpoint, data:Packet, items:string[], transport:type
     {model:target.model, messages, stream:false, temperature:0,max_tokens:48};
   const headers:Record<string,string>={'Content-Type':'application/json'};
   if (target.key) headers.Authorization='Bearer '+target.key;
+  // Workers reject redirect:'error'. With 'manual' a redirect is not followed, so the key and evidence go to this
+  // address only, and readResponse refuses the redirect status.
   const response=await transport(target.url,{method:'POST',headers,body:JSON.stringify(body),
-    signal:AbortSignal.timeout(12000),redirect:'error',credentials:'omit'});
+    signal:AbortSignal.timeout(12000),redirect:'manual',credentials:'omit'});
   const json=await readResponse(response);
   const content=target.ollama ? json?.message?.content : json?.choices?.[0]?.message?.content;
   if (typeof content!=='string' || content.length>100) throw new Error('Invalid selection');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { IndicatorWatchlist } from '../app/indicators';
+import { FeedSchedule, IndicatorWatchlist } from '../app/indicators';
 
 const rows = [
   { id: 'i1', value: '192.0.2.60', type: 'ip', source: 'Synthetic Feed S', status: 'active', created_at: '2026-11-01T10:00:00.000Z' },
@@ -33,4 +33,17 @@ test('the watchlist shows active entries by default and keeps retired and expire
   assert.match(render('active', []), /Build your threat watchlist/);
   assert.doesNotMatch(render('active', []), /Indicator status/, 'no filter buttons without indicators');
   assert.doesNotMatch(render('all', rows, false), /Remove /, 'only owners see remove buttons');
+});
+
+test('the automatic update panel says what it does, who can change it and why a list was kept', () => {
+  const off = { source: 'Synthetic Feed', enabled: false, next_at: null, succeeded_at: null, error: null };
+  const show = (feed: object, owner = true) => renderToStaticMarkup(<FeedSchedule feed={{ ...off, ...feed }} isOwner={owner} busy={false} change={() => {}}/>);
+  assert.match(show({}), /count-tag">Off<[^]*without a review step[^]*Turn on daily updates[^]*No workspace data is sent/);
+  assert.doesNotMatch(show({}, false), /<button/, 'only owners see the switch');
+  const on = { enabled: true, next_at: '2026-11-03T10:00:00.000Z', succeeded_at: '2026-11-02T10:00:00.000Z' };
+  assert.match(show(on), /count-tag">On<[^]*Turn off daily updates[^]*Last updated [^]*Next update [^]*keeps the current entries/);
+  assert.doesNotMatch(show(on), /did not change the list/);
+  assert.match(show({ ...on, error: 'It was empty.' }), /did not change the list\. It was empty\. The previous list is still in use\./);
+  assert.doesNotMatch(show({ ...on, succeeded_at: null, error: 'It was empty.' }), /previous list/, 'no claim about a list that never arrived');
+  assert.doesNotMatch(show({ error: 'It was empty.' }), /It was empty/, 'an old problem is hidden once updates are off');
 });

@@ -4,6 +4,7 @@ import base from '../drizzle/0000_youthful_thunderball.sql';
 import upgrade from '../drizzle/0001_known_scarlet_witch.sql';
 import lifecycle from '../drizzle/0002_indicator_lifecycle.sql';
 import hostDays from '../drizzle/0003_host_days.sql';
+import feeds from '../drizzle/0004_feed_schedules.sql';
 let db;
 class Statement {
   constructor(query){this.query=query;this.values=[];}
@@ -21,6 +22,7 @@ class Statement {
   async first(){return this.execute().results[0]??null;}
   async run(){return this.execute();}
 }
+export const waitUntil=work=>{void work;};
 export const env={SOC_TEAM_JSON:JSON.stringify({owner:'sample',analysts:['guest']}),DB:{
   prepare:query=>new Statement(query),
   batch:async statements=>{
@@ -32,5 +34,5 @@ export const env={SOC_TEAM_JSON:JSON.stringify({owner:'sample',analysts:['guest'
 export async function openDB(){
   const SQL=await init({locateFile:()=>new URL('./sql-wasm.wasm',location.href).href});
   db=new SQL.Database();
-  db.run(base);db.run(upgrade);db.run(lifecycle);db.run(hostDays);
+  db.run(base);db.run(upgrade);db.run(lifecycle);db.run(hostDays);db.run(feeds);
 }

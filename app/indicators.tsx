@@ -1,10 +1,25 @@
 'use client';
 import {useState} from 'react';
-import {Globe,Plus,Trash2,Upload} from 'lucide-react';
+import {Globe,Plus,RefreshCw,Trash2,Upload} from 'lucide-react';
 import {Empty,date,type Row} from './widgets';
 
 type View='active'|'inactive'|'all';
 const labels:Record<View,string>={active:'Active',inactive:'Retired or expired',all:'All'};
+
+// One switch for the built-in public feed. It says what turning it on does, and after a failure why the list did not change.
+export function FeedSchedule({feed,isOwner,busy,change}:{feed:Row;isOwner:boolean;busy:boolean;change:(enabled:boolean)=>void}){
+ return <section className="panel feed-schedule" aria-labelledby="feed-schedule-title">
+  <div className="panel-header"><div><h2 id="feed-schedule-title">Automatic updates <span className="count-tag">{feed.enabled?'On':'Off'}</span></h2>
+   <p>{feed.enabled?`The ${feed.source} IP list is downloaded once a day and used without a review step.`
+    :`Download the public ${feed.source} IP list once a day. New entries are used without a review step.`}</p></div>
+   {isOwner&&<div className="button-line"><button type="button" className={'button '+(feed.enabled?'subtle':'primary')} disabled={busy}
+    onClick={()=>change(!feed.enabled)}><RefreshCw size={15}/>{feed.enabled?'Turn off daily updates':'Turn on daily updates'}</button></div>}</div>
+  {feed.enabled&&feed.error&&<p role="status" className="panel-note danger-text">Last update did not change the list. {feed.error} {feed.succeeded_at?'The previous list is still in use.':''}</p>}
+  <p className="panel-note">{feed.succeeded_at?'Last updated '+date(feed.succeeded_at)+'. ':''}
+   {feed.enabled&&feed.next_at?'Next update '+date(feed.next_at)+', or at the first activity after that. ':''}
+   {feed.enabled?'Turning this off keeps the current entries.':'Only the public list address is contacted. No workspace data is sent.'}</p>
+ </section>;
+}
 
 // Inactive entries stay stored for audit and backups and never match new events. This view lets an
 // analyst see what stopped matching, when and why, without mixing them into the active watchlist.
@@ -20,7 +35,7 @@ export function IndicatorWatchlist({indicators,isOwner,busy,add,importList,remov
   :i.expires_at?'Until '+date(i.expires_at):'No expiry';
  return <section className="panel">
   <div className="panel-header"><div><h2>Indicator watchlist <span className="count-tag">{active.length}</span></h2>
-   <p>Reviewed IPs, domains and file hashes. Only active entries match new live events.</p></div>
+   <p>IPs, domains and file hashes that you imported or an automatic update added. Only active entries match new live events.</p></div>
    {isOwner&&<div className="button-line"><button className="button subtle" onClick={importList}><Upload size={15}/>Import list</button>
     <button className="button primary" onClick={add}><Plus size={15}/>Add indicator</button></div>}</div>
   {indicators.length>0&&<div className="scope-tabs indicator-views" role="group" aria-label="Indicator status">

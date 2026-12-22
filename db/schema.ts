@@ -43,6 +43,15 @@ export const indicators = sqliteTable("indicators", {
   source: text("source"), expiresAt: text("expires_at"), updatedAt: text("updated_at"),
 }, t => [uniqueIndex("indicator_owner_value").on(t.owner,t.value)]);
 
+// Automatic feed downloads, one row per workspace and source once an owner has used the switch. No row means off.
+// Backups leave it out, so a restored workspace starts with downloads off.
+export const feedSchedules = sqliteTable("feed_schedules", {
+  owner: text("owner").notNull(), source: text("source").notNull(),
+  enabled: integer("enabled").notNull().default(0), nextAt: text("next_at").notNull(),
+  attemptedAt: text("attempted_at"), succeededAt: text("succeeded_at"),
+  failures: integer("failures").notNull().default(0), error: text("error"),
+}, t => [primaryKey({ columns: [t.owner,t.source] })]);
+
 export const tokens = sqliteTable("api_tokens", {
   id: text("id").primaryKey(), owner: text("owner").notNull(), name: text("name").notNull(),
   hash: text("hash").notNull(), createdAt: text("created_at").notNull(),

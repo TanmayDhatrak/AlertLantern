@@ -6,7 +6,7 @@ export const config = env as unknown as Record<string,string|undefined>;
 // Database rows and parsed JSON. Fields vary by query.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Row = Record<string, any>;
-export type Session = {owner:string; role:'owner'|'analyst'|'viewer'|'collector'; actor:string};
+export type Session = {owner:string; role:'owner'|'analyst'|'viewer'|'collector'|'schedule'; actor:string};
 export class APIError extends Error {
   constructor(public status:number,message:string){ super(message); }
 }
@@ -109,7 +109,7 @@ export async function rateLimit(s:Session,group:string,limit:number){
 export async function throttle(s:Session,path:string,method:string){
   if(path==='ingest')await rateLimit(s,'ingest',180);
   else if(path.startsWith('backup'))await rateLimit(s,'backup',5);
-  else if(path==='intelligence/preview')await rateLimit(s,'feed',5);
+  else if(path==='intelligence/preview'||path==='intelligence/schedule')await rateLimit(s,'feed',5);
   else if(path==='benchmarks'&&method==='POST')await rateLimit(s,'evaluate',10);
   else if(method!=='GET')await rateLimit(s,'write',120);
   else await rateLimit(s,'read',360);

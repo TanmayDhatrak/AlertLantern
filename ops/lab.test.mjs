@@ -257,3 +257,70 @@ test('built Worker streams a new revision after an audited mutation',built,async
     assert.equal(next,tables.audit[0].id);
   }finally{await reader.cancel();}
 });
+
+test('built Worker downloads a due feed on a timer or after a change, and keeps the list when it fails',built,async t=>{
+  const feed='https://feodotracker.abuse.ch/downloads/ipblocklist.txt';
+  const requests=[];
+  let reply=()=>new Response('# synthetic\n192.0.2.1\n192.0.2.2\n');
+  const runtime=await createRuntime({outbound:request=>{requests.push(request);return reply();}});
+  t.after(()=>runtime.close());
+  const call=async(path,body)=>{
+    const response=await runtime.dispatch('http://127.0.0.1:8789/api/'+path,{method:body?'POST':'GET',
+      headers:{'oai-authenticated-user-id':'opensoc-lab','content-type':'application/json'},body:body&&JSON.stringify(body)});
+    return {status:response.status,body:await response.json()};
+  };
+  await runtime.tick();
+  assert.equal(requests.length,0,'nothing is requested while downloads are off');
+  const on=await call('intelligence/schedule',{enabled:true});
+  assert.deepEqual([on.status,on.body.feed.error,on.body.feed.failures],[200,null,0]);
+  assert.deepEqual(requests.map(r=>[r.method,r.url,r.headers.get('cookie'),r.headers.get('authorization')]),[['GET',feed,null,null]]);
+  assert.deepEqual((await call('intelligence')).body.indicators.map(i=>i.value).sort(),['192.0.2.1','192.0.2.2']);
+  assert.equal((await call('intelligence/preview')).body.text,'192.0.2.1\n192.0.2.2');
+  const makeDue=async()=>(await runtime.database()).prepare("UPDATE feed_schedules SET next_at='2000-01-01T00:00:00.000Z'").run();
+  const active=async()=>(await call('intelligence')).body.indicators.filter(i=>i.status==='active').map(i=>i.value).sort();
+  const seen=requests.length;
+  await runtime.tick();
+  assert.equal(requests.length,seen,'a timer does nothing before the download is due');
+  await makeDue();
+  reply=()=>new Response('192.0.2.2\n192.0.2.3\n');
+  await runtime.tick();
+  assert.deepEqual([requests.length,await active()],[seen+1,['192.0.2.2','192.0.2.3']]);
+  await makeDue();
+  reply=()=>new Response('192.0.2.3\n192.0.2.4\n');
+  assert.equal((await call('ingest',{events:[{message:'synthetic',idempotency_key:'due'}]})).status,201);
+  // The response does not wait for the download.
+  for(let i=0;i<100&&!(await active()).includes('192.0.2.4');i++)await new Promise(r=>setTimeout(r,50));
+  assert.deepEqual([requests.length,await active()],[seen+2,['192.0.2.3','192.0.2.4']]);
+  // A redirect must not be followed to another address.
+  reply=()=>new Response(null,{status:302,headers:{location:'https://redirect.invalid/list.txt'}});
+  await call('intelligence/schedule',{enabled:true});
+  const failed=(await call('intelligence')).body;
+  assert.match(failed.feed.error,/unavailable/);
+  assert.equal(failed.indicators.filter(i=>i.status==='active').length,2);
+  assert.ok(requests.every(r=>r.url===feed),'only the feed address is ever requested');
+});
+
+test('built Worker can reach a configured model provider and never follows a redirect with the key',built,async t=>{
+  const provider='https://provider.invalid/v1/chat/completions';
+  const requests=[];
+  let reply=()=>Response.json({choices:[{message:{content:'{"choice":2}'}}]});
+  const runtime=await createRuntime({settings:{LLM_API_URL:provider,LLM_MODEL:'test-model',LLM_API_KEY:'test-only-provider-key'},
+    outbound:request=>{requests.push(request);return reply();}});
+  t.after(()=>runtime.close());
+  const call=async(path,body)=>{
+    const response=await runtime.dispatch('http://127.0.0.1:8789/api/'+path,{method:body?'POST':'GET',
+      headers:{'oai-authenticated-user-id':'opensoc-lab','content-type':'application/json'},body:body&&JSON.stringify(body)});
+    assert.ok(response.ok,path+' '+response.status);
+    return response.json();
+  };
+  await call('samples',{});
+  const alert=(await call('alerts')).alerts[0];
+  assert.equal((await call('investigate',{alert_id:alert.id})).mode,'evidence-summary');
+  assert.equal((await call('investigate',{alert_id:alert.id,mode:'auto'})).mode,'evidence-summary');
+  assert.equal(requests.length,0,'only an explicit choice contacts the provider');
+  assert.equal((await call('investigate',{alert_id:alert.id,mode:'hosted'})).mode,'hosted-ai');
+  assert.deepEqual(requests.map(r=>[r.url,r.headers.get('authorization')]),[[provider,'Bearer test-only-provider-key']]);
+  reply=()=>new Response(null,{status:307,headers:{location:'https://redirect.invalid/'}});
+  assert.equal((await call('investigate',{alert_id:alert.id,mode:'hosted'})).mode,'evidence-summary');
+  assert.deepEqual(requests.map(r=>r.url),[provider,provider]);
+});

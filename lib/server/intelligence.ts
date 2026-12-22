@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {redactString} from '../engine';
-import {APIError,id,json,now,readText,requireValue,rows,sql,write,type Row,type Session} from './core';
+import {APIError,id,json,now,requireValue,rows,sql,write,type Row,type Session} from './core';
 
 function indicator(input:unknown,kind?:string){
   const value=requireValue(input,253).toLowerCase().replace(/\.$/,'');
@@ -50,7 +50,7 @@ export async function addIndicators(s:Session,b:Row,bulk:boolean){
   const note=b.note?redactString(requireValue(b.note,1000)):'';
   const at=now(),source=sourceName(b.source),expires=expiry(b.expires_days,at);
   const refresh=bulk&&b.refresh===true;
-  if(refresh)return refreshSource(s,parsed,{source,note,expires,at,allowShrink:b.allow_shrink===true});
+  if(refresh)return json({ok:true,...await applyRefresh(s,parsed,{source,note,expires,at,allowShrink:b.allow_shrink===true,origin:'reviewed'})},201);
   const records=parsed.map(item=>({...item,id:id()}));
   const result=await write(s,bulk?'indicator.imported':'indicator.added',
     (bulk?parsed.length+' reviewed entries submitted':parsed[0].type+' indicator')+(source?' from '+source:''),[
@@ -66,15 +66,16 @@ export async function addIndicators(s:Session,b:Row,bulk:boolean){
 // Entries missing from the new list are retired by expiry, not deleted, so they remain in backups and audit.
 // A list that would retire more than half of the source's active entries is refused unless confirmed,
 // so a truncated or partial feed cannot silently replace good data.
-async function refreshSource(s:Session,parsed:{type:string;value:string}[],o:{source:string|null;note:string;expires:string|null;at:string;allowShrink:boolean}){
+export async function applyRefresh(s:Session,parsed:{type:string;value:string}[],o:{source:string|null;note:string;expires:string|null;at:string;allowShrink:boolean;origin:'reviewed'|'downloaded'}){
   if(!o.source)throw new APIError(400,'A refresh needs the source name used for the previous import.');
   const active=await rows('SELECT value FROM indicators WHERE owner=? AND source=? AND (expires_at IS NULL OR expires_at>?)',s.owner,o.source,o.at);
   const incoming=new Set(parsed.map(p=>p.value));
   const retiring=active.filter(r=>!incoming.has(r.value)).length;
   if(!o.allowShrink&&active.length&&retiring*2>active.length)
-    throw new APIError(409,'This list would retire '+retiring+' of '+active.length+' active entries from '+o.source+'. Nothing was changed. Confirm the shorter list to continue.');
+    throw new APIError(409,'This list would retire '+retiring+' of '+active.length+' active entries from '+o.source+'. Nothing was changed. '+(o.origin==='downloaded'?
+      'To accept the shorter list, preview it under Import list.':'Confirm the shorter list to continue.'));
   const records=parsed.map(item=>({...item,id:id()}));
-  const result=await write(s,'indicator.refreshed',parsed.length+' reviewed entries from '+o.source+', '+retiring+' retired',[
+  const result=await write(s,'indicator.refreshed',parsed.length+' '+o.origin+' entries from '+o.source+', '+retiring+' retired',[
     sql(`INSERT INTO indicators(id,owner,value,type,note,created_at,source,expires_at,updated_at)
       SELECT json_extract(value,'$.id'),?,json_extract(value,'$.value'),json_extract(value,'$.type'),?,?,?,?,? FROM json_each(?) WHERE true
       ON CONFLICT(owner,value) DO UPDATE SET type=excluded.type,note=excluded.note,expires_at=excluded.expires_at,updated_at=excluded.updated_at
@@ -85,17 +86,5 @@ async function refreshSource(s:Session,parsed:{type:string;value:string}[],o:{so
   ]);
   const written=result[0].meta.changes;
   const owned=await rows(`SELECT count(*) AS n FROM indicators WHERE owner=? AND source=? AND value IN (SELECT value FROM json_each(?))`,s.owner,o.source,JSON.stringify([...incoming]));
-  return json({ok:true,refreshed:written,retired:result[1].meta.changes,
-    other_source:parsed.length-Number(owned[0]?.n||0)},201);
-}
-
-// Only the public feed URL is requested. No workspace data, user input or credentials leave the Worker.
-export async function feedPreview(){
-  try{
-    const r=await fetch('https://feodotracker.abuse.ch/downloads/ipblocklist.txt',{redirect:'error',signal:AbortSignal.timeout(6000)});
-    if(!r.ok)throw new Error();
-    const items=parseFeed(await readText(r,500000));
-    if(items.some(i=>i.type!=='ip'))throw new Error();
-    return json({text:items.map(i=>i.value).join('\n'),note:'Feodo Tracker IP list · reviewed '+now().slice(0,10),source:'Feodo Tracker'});
-  }catch{throw new APIError(502,'The feed is empty or unavailable. Nothing was imported. You can paste a reviewed list.');}
+  return {refreshed:written,retired:result[1].meta.changes,other_source:parsed.length-Number(owned[0]?.n||0)};
 }

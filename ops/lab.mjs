@@ -160,27 +160,31 @@ function localSecret(directory,name){
   return stored;
 }
 
-export async function createRuntime({dist='dist',state=false}={}){
+// The lab blocks every outbound request. Only tests pass a stand-in or extra settings.
+const blocked=()=>new Response('External calls disabled in lab',{status:403});
+export async function createRuntime({dist='dist',state=false,outbound=blocked,settings={}}={}){
   const root=resolve(dist,'server');
   const config=JSON.parse(readFileSync(join(root,'wrangler.json'),'utf8'));
   const files=readdirSync(root,{recursive:true}).filter(p=>p.endsWith('.js'));
   const key=random();
   const entry="import worker from './index.js'; export default {fetch(r,e,c){"+
     "if(r.headers.get('x-lab-internal')!=="+JSON.stringify(key)+")return new Response(null,{status:403});"+
-    "const safe=new Request(r);safe.headers.delete('x-lab-internal');return worker.fetch(safe,e,c);}}";
+    "const safe=new Request(r);safe.headers.delete('x-lab-internal');return worker.fetch(safe,e,c);},scheduled(s,e,c){return worker.scheduled(s,e,c);}}";
   // This local lab key is independent of any production key. Keep it with the volume.
   const auditKey=state?localSecret(state,'audit-key'):random();
   const mf=new Miniflare({name:'opensoc',host:'127.0.0.1',port:0,cf:false,
-    bindings:{SOC_AUDIT_KEY:auditKey},r2Buckets:['BUCKET'],r2Persist:state?join(state,'snapshots'):false,
+    bindings:{...settings,SOC_AUDIT_KEY:auditKey},r2Buckets:['BUCKET'],r2Persist:state?join(state,'snapshots'):false,
     compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,
     modulesRoot:root,modules:[{type:'ESModule',path:join(root,'lab-entry.js'),contents:entry},
       ...files.map(p=>({type:'ESModule',path:join(root,p)}))],
     d1Databases:['DB'],d1Persist:state,assets:{directory:resolve(dist,'client'),workerName:'opensoc',routerConfig:{has_user_worker:true}},
-    outboundService:()=>new Response('External calls disabled in lab',{status:403})});
+    outboundService:outbound});
   try{
     await migrate(await mf.getD1Database('DB'));
     return {
       dispatch:(url,init)=>mf.dispatchFetch(url,{...init,headers:{...init.headers,'x-lab-internal':key}}),
+      database:()=>mf.getD1Database('DB'),
+      tick:async()=>(await mf.getWorker()).scheduled({cron:'* * * * *'}),
       close:()=>mf.dispose()
     };
   }catch(error){await mf.dispose();throw error}

@@ -85,7 +85,7 @@ test('auto accepts an Ollama ranking and transmits neither private content nor c
   const result=await investigate({...input,question:'Why CONFIDENTIAL_QUESTION?',mode:'auto'},both,async(url,init)=>{
     calls++;
     assert.equal(url,local.LOCAL_LLM_API_URL);
-    assert.equal(init?.redirect,'error');
+    assert.equal(init?.redirect,'manual');
     assert.equal(init?.credentials,'omit');
     assert.equal(new Headers(init?.headers).has('authorization'),false);
     assert.ok(init?.signal);
@@ -107,7 +107,7 @@ test('only explicit hosted mode attaches the hosted credential',async()=>{
   const hostedResult=await investigate({...input,mode:'hosted',question:'CONFIDENTIAL_QUESTION'},both,async(url,init)=>{
     assert.equal(url,hosted.LLM_API_URL);
     assert.equal(new Headers(init?.headers).get('authorization'),'Bearer '+hosted.LLM_API_KEY);
-    assert.equal(init?.redirect,'error');
+    assert.equal(init?.redirect,'manual');
     assert.doesNotMatch(String(init?.body),/CONFIDENTIAL|IGNORE_PREVIOUS|192\.0\.2\.212|test-only-provider-key/);
     return proposal(1);
   });

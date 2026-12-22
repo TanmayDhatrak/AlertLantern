@@ -15,6 +15,10 @@ class Statement {
  }
  async run(){return this.execute();}
 }
+// Background work started by a request. Tests await it with settled().
+const background:Promise<unknown>[]=[];
+export const waitUntil=(work:Promise<unknown>)=>{background.push(work);};
+export const settled=async()=>{while(background.length)await Promise.all(background.splice(0));};
 export const env:Record<string,unknown>={DB:{prepare:(q:string)=>new Statement(q),batch:async(statements:Statement[])=>{
  sql.exec('BEGIN');
  try{const results=statements.map(s=>s.execute());sql.exec('COMMIT');return results;}

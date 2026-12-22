@@ -46,6 +46,7 @@ Lists support `q` (first 300 characters), `severity`, `page` (1–100,000) and `
 - `POST /samples` with `{}` loads labeled fixtures. `DELETE /samples` removes those events and alerts while preserving cases, notes and tasks.
 - `POST /intelligence` accepts `type` (`ip`, `domain` or `hash`), `value` and optional `note`. `DELETE /intelligence/{id}` removes one entry.
 - `GET /intelligence/preview` previews the fixed Feodo Tracker IP list on deployments with outbound access. The local lab blocks this request. Review first, then `POST /intelligence/import` with `text` and optional `note`. Submit 1–1,000 lines of indicators, one value or `type,value` per line. Blank lines, comments starting with `#` and the header are ignored. Validation errors reject the batch. The result reports `added` and `duplicates`.
+- `POST /intelligence/schedule` with `{"enabled":true}` turns on the daily download of the same feed and runs the first one before replying. `{"enabled":false}` turns it off and keeps the entries. The reply, and `GET /intelligence`, include `feed` with `enabled`, `next_at`, `attempted_at`, `succeeded_at`, `failures` and `error`. A failed download still returns 200 with the reason in `error`.
 - `POST /tokens` accepts `{"name":"Windows collector"}` and returns the token once. `DELETE /tokens/{id}` revokes it.
 - `GET /backup` exports current data. `GET /backup/latest` retrieves the latest stored snapshot after a checksum check. Both return sensitive JSON. See [limits and recovery](OPERATIONS.md).
 

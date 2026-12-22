@@ -16,6 +16,8 @@
 - Fixed the alert search inside a case so results from an earlier search never appear under a newer one, and the activity chart now moves to the next hour while the page stays open.
 - The related alert graph also links alerts by source IP and file hash. These links are drawn dashed, give way to host and account links when an alert has more than 10 neighbours, and never change an alert's risk. Loopback and link-local addresses, import hashes and empty files are ignored.
 - Lines in the related alert graph curve around alerts they do not connect. A straight line used to run under the current alert and could hide its dashed links.
+- Owners can turn on a daily download of the Feodo Tracker list on the Threat intelligence page. It is off by default. A failed, empty, invalid or suddenly shorter list changes nothing and shows why. Adds migration `0004_feed_schedules.sql`, which must be applied before deploying.
+- Fixed the Feodo Tracker preview and configured model providers on Cloudflare Workers. Both used a redirect setting that the Workers runtime rejects, so every request failed before it was sent. Redirects are still never followed.
 - The browser demo loads 34 more synthetic events that show an unusually busy host and alerts linked only by an address or a file. The shared sample set in the lab still has 44 events.
 
 ## Community launch

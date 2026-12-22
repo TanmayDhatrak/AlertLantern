@@ -1,3 +1,4 @@
+import { waitUntil } from 'cloudflare:workers';
 import { parseCSV, redactString } from '@/lib/engine';
 import { rules } from '@/lib/rules';
 import { sampleEvents, smokeFixtures } from '@/lib/samples';
@@ -12,7 +13,8 @@ import { ingest } from '@/lib/server/ingest';
 import { caseDetail, createCase, updateCase } from '@/lib/server/cases';
 import { list, overview, scopeFor, scopeSQL, joins, alertById, relatedEvidence, revisionStream } from '@/lib/server/queries';
 import { alertGraph } from '@/lib/server/graph';
-import { addIndicators, feedPreview } from '@/lib/server/intelligence';
+import { addIndicators } from '@/lib/server/intelligence';
+import { feedPreview, feedStatus, runDueFeeds, setSchedule } from '@/lib/server/feeds';
 import { withStatus } from '@/lib/indicator-status';
 import { backup, dailySnapshot, retentionDays, snapshotStatus } from '@/lib/server/backup';
 import { report } from '@/lib/server/report';
@@ -51,7 +53,7 @@ async function read(request:Request,s:Session,path:string,p:URLSearchParams){
   if(path==='backup'||path==='backup/latest')return backup(s,path==='backup/latest');
   if(path==='report')return report(owner,scope);
   if(path==='intelligence/preview')return feedPreview();
-  if(path==='intelligence')return json({indicators:withStatus(await rows('SELECT id,value,type,note,created_at,source,expires_at,updated_at FROM indicators WHERE owner=? ORDER BY created_at DESC,value',owner),now())});
+  if(path==='intelligence')return json({indicators:withStatus(await rows('SELECT id,value,type,note,created_at,source,expires_at,updated_at FROM indicators WHERE owner=? ORDER BY created_at DESC,value',owner),now()),feed:await feedStatus(owner)});
   if(path==='benchmarks'){
     const history=await rows('SELECT * FROM benchmarks WHERE owner=? ORDER BY timestamp DESC LIMIT 30',owner);
     return json({benchmarks:history.map(b=>decode(b,['result']))});
@@ -115,6 +117,7 @@ async function change(request:Request,s:Session,path:string){
     return json(await ingest(s,input),201);
   }
   if(path==='samples')return json(await ingest(s,sampleEvents(),true),201);
+  if(path==='intelligence/schedule')return setSchedule(s,b);
   if(path==='intelligence'||path==='intelligence/import')return addIndicators(s,b,path==='intelligence/import');
   if(path==='tokens'){
     const token='osc_'+id().replace(/-/g,'')+id().replace(/-/g,'');
@@ -163,6 +166,8 @@ async function handle(request:Request){
     const response=await change(request,s,path);
     if(response.ok&&path!=='investigate'&&path!=='tokens'){
       try{await dailySnapshot(s);}catch{console.warn('OpenSOC snapshot was not completed. Review backup limits and storage.');}
+      // Hosts without a timer still update: the first change after a download is due starts it in the background.
+      waitUntil(runDueFeeds(s.owner).catch(()=>console.warn('OpenSOC feed check was not completed.')));
     }
     return response;
   }catch(e){
