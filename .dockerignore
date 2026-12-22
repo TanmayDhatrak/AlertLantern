@@ -1,5 +1,6 @@
 # Deny by default. No credentials, private records, node_modules, generated state, datasets or Git metadata.
 **
+!README.md
 !package.json
 !package-lock.json
 !cloudflare-env.d.ts
@@ -43,6 +44,10 @@ data/**
 !drizzle/*.sql
 !db/
 !db/*.ts
+!demo/
+demo/**
+!demo/events.ts
+!demo/index.html
 !tests/
 !tests/**/*.ts
 !collector/
