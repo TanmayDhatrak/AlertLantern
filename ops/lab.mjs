@@ -79,7 +79,8 @@ export function gateway({password,dispatch,port=8789}){
     res.setHeader('cache-control','no-store');
     res.setHeader('x-content-type-options','nosniff');
     res.setHeader('x-frame-options','DENY');
-    res.setHeader('referrer-policy','no-referrer');
+    // 'no-referrer' makes browsers send 'Origin: null' with the sign-in form, which the check below refuses.
+    res.setHeader('referrer-policy','same-origin');
     try{
       const {headers,method,url}=req;
       if(!['GET','HEAD','POST','PATCH','DELETE'].includes(method))return end(405);

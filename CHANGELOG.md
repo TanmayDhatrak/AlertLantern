@@ -37,6 +37,7 @@
 - Adds migration `0006_online_logs_and_rules.sql`, which must be applied before deploying. Backups now include your rules. Backups made before this change still restore.
 - Fixed the optional automatic backups of the local lab. They stopped with “Unexpected backup export” after your rules were added to the backup. Backups downloaded in the app were not affected.
 - The browser demo has 45 more synthetic events, 129 in total, with 19 alerts and 9 hosts. They show one incident from an email to a laptop to a cloud account, and small warnings that add up over four days.
+- Fixed the sign-in to the local lab. Edge and Chrome were refused with the right password, because the page told them to hide the address that the sign-in check needs.
 
 ## Community launch
 

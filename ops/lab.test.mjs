@@ -49,10 +49,14 @@ async function start(t,dispatch){
 
 test('lab rejects anonymous reads and foreign origins, controls owner identity and logout',async t=>{
   let received;
-  const {request,origin,login}=await start(t,async(url,init)=>{received=init;return Response.json({ok:true})});
+  const {request,password,origin,login}=await start(t,async(url,init)=>{received=init;return Response.json({ok:true})});
   const page=await request('/');
   assert.equal(page.status,200);
   assert.match(page.headers.get('content-security-policy'),/form-action 'self'/);
+  // Browsers send 'Origin: null' with a form when the policy is 'no-referrer', and the lab refuses that.
+  assert.equal(page.headers.get('referrer-policy'),'same-origin');
+  const hidden=await request('/_lab/login',{method:'POST',headers:{origin:'null'},body:new URLSearchParams({password})});
+  assert.equal(hidden.status,403);
   const markup=await page.text();
   assert.match(markup,/AlertLantern · Local lab/);
   assert.match(markup,/\.sites-runtime\/lab-password/);
