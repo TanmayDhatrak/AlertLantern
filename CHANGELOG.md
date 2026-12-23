@@ -35,6 +35,7 @@
 - Added [Microsoft 365, email and DNS logs](docs/ONLINE-LOGS.md): five curated rules and eleven checks, for example for repeated sign-in prompts, imitated sender domains and data hidden in DNS names. All limits are starting points and were tested with made-up records only.
 - Cases can link up to 50 alerts at once, and a case description keeps its line breaks.
 - Adds migration `0006_online_logs_and_rules.sql`, which must be applied before deploying. Backups now include your rules. Backups made before this change still restore.
+- Fixed the optional automatic backups of the local lab. They stopped with “Unexpected backup export” after your rules were added to the backup. Backups downloaded in the app were not affected.
 - The browser demo has 45 more synthetic events, 129 in total, with 19 alerts and 9 hosts. They show one incident from an email to a laptop to a cloud account, and small warnings that add up over four days.
 
 ## Community launch

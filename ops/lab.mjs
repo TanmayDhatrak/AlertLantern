@@ -208,7 +208,7 @@ export async function snapshot(dispatch,directory){
   const response=await dispatch('http://127.0.0.1:8789/api/backup',{headers:labOwner});
   if(!response.ok)throw Error('Backup HTTP '+response.status);
   const b=await response.json();
-  const tables=['alerts','audit','benchmarks','cases','events','indicators'];
+  const tables=['alerts','audit','benchmarks','cases','custom_rules','events','indicators'];
   if(b.format!=='opensoc-backup-v1'||!b.tables||b.truncated||Object.keys(b.tables).length!==tables.length||
      !tables.every(k=>Array.isArray(b.tables[k])&&b.tables[k].length<=5000))throw Error('Unexpected backup export');
   mkdirSync(directory,{recursive:true,mode:0o700});

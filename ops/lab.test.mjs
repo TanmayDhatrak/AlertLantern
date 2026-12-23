@@ -90,13 +90,20 @@ test('lab backup rejects non-OK and unexpected exports, writes only the expected
   const directory=temporaryLab(t);
   await assert.rejects(snapshot(async()=>new Response('',{status:413}),directory));
   await assert.rejects(snapshot(async()=>Response.json({format:'opensoc-backup-v1',tables:{api_tokens:[]}}),directory));
-  const exportBody={format:'opensoc-backup-v1',created_at:new Date().toISOString(),tables:{events:[],alerts:[],cases:[],audit:[],benchmarks:[],indicators:[]}};
+  const exportBody={format:'opensoc-backup-v1',created_at:new Date().toISOString(),tables:{events:[],alerts:[],cases:[],audit:[],benchmarks:[],indicators:[],custom_rules:[]}};
   const name=await snapshot(async()=>Response.json(exportBody),directory);
   assert.deepEqual(JSON.parse(readFileSync(join(directory,name),'utf8')),exportBody);
 });
 
 const dist=process.env.OPENSOC_TEST_DIST||'dist';
 const built={skip:!existsSync(join(dist,'server','index.js'))?'Run npm run build first':false};
+test('lab backup accepts the export of the built Worker, with every table it writes',built,async t=>{
+  const directory=temporaryLab(t),runtime=await createRuntime({dist});
+  try{
+    const name=await snapshot(runtime.dispatch,directory);
+    assert.ok(Object.keys(JSON.parse(readFileSync(join(directory,name),'utf8')).tables).includes('custom_rules'));
+  }finally{await runtime.close();}
+});
 test('launcher refuses malformed credentials without replacing them',async t=>{
   const directory=temporaryLab(t);
   const file=join(directory,'lab-password');
