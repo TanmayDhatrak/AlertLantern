@@ -36,6 +36,20 @@
       "when": 1797922032045,
       "tag": "0004_feed_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797971029824,
+      "tag": "0005_process_lineage",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797973115051,
+      "tag": "0006_online_logs_and_rules",
+      "breakpoints": true
     }
   ]
 }

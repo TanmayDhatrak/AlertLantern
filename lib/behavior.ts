@@ -1,5 +1,6 @@
 import type { Evidence, SecurityEvent } from "./types";
-import { identity } from "./context-signals";
+import { identity } from "./identity";
+import { isService } from "./services";
 
 // Behaviour baselines compare one event with the same account's or host's own recent history.
 // They are explainable heuristics, not trained models, and score below the alert threshold on their own.
@@ -66,12 +67,14 @@ function volumeSignal(event: SecurityEvent, mine: BaselineHistory[]): Evidence |
 export function priorHistory(event: SecurityEvent, history: BaselineHistory[]) {
   const at = Date.parse(event.timestamp);
   return history.filter(row => row.sample === event.sample && row !== event && (!row.id || row.id !== event.id)
+    // Receiving an email is something that happens to an account, not something it does.
+    && row.action !== "email"
     && row.timestamp < event.timestamp && Date.parse(row.timestamp) >= at - BASELINE_DAYS * DAY_MS);
 }
 
 export function behaviorSignals(event: SecurityEvent, history: BaselineHistory[]): Evidence[] {
   const account = key(event.user), host = key(event.host);
-  if (!host || !history.length) return [];
+  if (!host || !history.length || event.action === "email") return [];
   const prior = priorHistory(event, history);
   const signals: Evidence[] = [];
 
@@ -86,7 +89,7 @@ export function behaviorSignals(event: SecurityEvent, history: BaselineHistory[]
         signals.push({ engine: "behavior", title: "Activity outside this account's usual hours", score: 35,
           detail: `No comparable activity near ${String(hour).padStart(2, "0")}:00 UTC in ${mine.count} events over ${mine.days} days for this account. Check travel, shift changes and automation.` });
       }
-      if (!mine.values.has(host)) {
+      if (!mine.values.has(host) && !isService(event.host)) {
         signals.push({ engine: "behavior", title: "Account active on an unfamiliar host", score: 40,
           detail: `This account used ${mine.values.size} other host(s) in ${mine.count} events over ${mine.days} days. Confirm the new host assignment.` });
       }

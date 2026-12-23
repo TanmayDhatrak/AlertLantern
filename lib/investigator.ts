@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import catalog from '../data/mitre-catalog.json';
 import { rules } from './rules';
+import { LINEAGE_SIGNALS } from './process-tree';
+import { FEEDBACK_SIGNAL } from './feedback';
+import { BUILDUP_SIGNAL } from './buildup';
+import * as online from './online-signals';
 
 type Config = Record<string, string | undefined>;
 type Row = Record<string, unknown>;
@@ -38,13 +42,19 @@ const additionalSignals = [
   'Elevated authentication failure count', 'Possible password spraying across accounts',
   'New sign-in origin after a stable recent pattern',
   'Failed sign-ins, successful access and suspicious process',
-  'Network sensor alert', 'Suspicious language baseline', 'Network flow needs review',
+  'Network sensor alert', 'Command resembles known attack commands', 'Network flow needs review',
+  'Suspicious language baseline', // recorded by releases before the command model
   'Threat indicator match',
   'Activity outside this account\'s usual hours', 'Account active on an unfamiliar host',
   'First-seen process on this host', 'Unusual event volume for this account', 'Unusual event volume on this host',
-  'Multi-stage activity across related alerts'
+  'Multi-stage activity across related alerts',
+  ...LINEAGE_SIGNALS, ...online.ONLINE_SIGNALS, BUILDUP_SIGNAL, FEEDBACK_SIGNAL
 ];
-const titles = new Set([...rules.map(r => r.title), ...additionalSignals]);
+/** Stands for any rule that people wrote. Its real name never leaves the workspace. */
+const USER_RULE = 'Rule written in this workspace';
+/** Every title that a built-in check can give. */
+export const signalTitles = [...rules.map(r => r.title), ...additionalSignals, USER_RULE];
+const titles = new Set(signalTitles);
 const count = z.number().int().min(0).max(10000);
 const packetSchema = z.object({
   version: z.literal(1),
@@ -79,7 +89,7 @@ function packet(input:Input): Packet {
     throw new InvestigationInputError('Question must be text up to 500 characters.');
   const signals = new Set<string>();
   if (Array.isArray(alert.evidence)) {
-    for (const e of alert.evidence) if (titles.has(e?.title)) signals.add(e.title);
+    for (const e of alert.evidence) if (e?.rule) signals.add(USER_RULE); else if (titles.has(e?.title)) signals.add(e.title);
   }
   const ids:string[] = Array.isArray(alert.techniques) ? alert.techniques.filter(id=>techniques.has(id)) : [];
   const auth = timeline.filter(e=>e.action==='authentication');
@@ -128,9 +138,23 @@ function checkList(p:Packet):Check[] {
   const volume = cite('Unusual event volume for this account','Unusual event volume on this host');
   if (volume.length)
     add('Check scheduled jobs, log replays and collector backlogs for this account or host before treating the volume as hostile.', volume);
+  const lineage = cite(...LINEAGE_SIGNALS);
+  if (lineage.length) add('Open the process tree. Check what the parent program opened just before this and what the command started afterwards.', lineage);
   if (p.window.processes) add('Verify the parent process, software publisher and initiating session in endpoint records.', ['window.processes']);
-  const model = cite('Suspicious language baseline','Network flow needs review');
+  const model = cite('Command resembles known attack commands','Suspicious language baseline','Network flow needs review');
   if (model.length) add('Verify the model signal independently using endpoint or network telemetry before changing severity.', model);
+  const signIn = cite(online.MFA_SIGNAL, online.TRAVEL_SIGNAL, online.COUNTRY_SIGNAL);
+  if (signIn.length) add('Ask the account holder about this sign-in by phone. If they did not approve it, disable the account and end its sessions before changing the password.', signIn);
+  const mail = cite(online.PROGRAM_SIGNAL, online.MACRO_SIGNAL, online.LOOKALIKE_SIGNAL, online.SPOOF_SIGNAL, online.REPLY_SIGNAL);
+  if (mail.length) add('Find out who else received this email and whether anyone opened the attachment, answered or paid. Remove it from the other mailboxes.', mail);
+  const names = cite(online.TUNNEL_SIGNAL, online.GENERATED_SIGNAL, online.LONG_NAME_SIGNAL);
+  if (names.length) add('Find the program on the computer that asked for these names, and check who owns the domain and since when.', names);
+  const slow = cite(BUILDUP_SIGNAL);
+  if (slow.length) add('Read the earlier warnings about this computer or account in order. Look for one explanation that covers all of them.', slow);
+  const own = cite(USER_RULE);
+  if (own.length) add('A rule written in this workspace matched. Open it in the rule workshop to see who it was meant for and what it should catch.', own);
+  const learned = cite(FEEDBACK_SIGNAL);
+  if (learned.length) add('Similar alerts were dismissed before. Check that the same explanation still applies today before dismissing this one.', learned);
   const chain = cite('Multi-stage activity across related alerts');
   if (chain.length) add('Review the linked alerts in order and confirm one session or actor connects them before merging them into a case.', chain);
   if (p.window.relatedAlerts) add('Compare related alerts by timing and identity before linking them to the same incident.', ['window.relatedAlerts']);

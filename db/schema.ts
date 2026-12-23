@@ -7,11 +7,15 @@ export const events = sqliteTable("events", {
   action: text("action").notNull(), outcome: text("outcome").notNull(),
   srcIp: text("src_ip").notNull(), dstIp: text("dst_ip").notNull(),
   process: text("process").notNull(), command: text("command").notNull(),
+  // Process starts only. Empty when the log does not name the parent program.
+  parent: text("parent").notNull().default(""), processId: text("process_id").notNull().default(""), parentId: text("parent_id").notNull().default(""),
+  // Country of a sign-in, when the log names it. Queried name of a DNS record, or sender domain of an email.
+  country: text("country").notNull().default(""), domain: text("domain").notNull().default(""),
   message: text("message").notNull(), raw: text("raw").notNull(),
   sample: integer("sample").notNull().default(0), risk: integer("risk").notNull(),
   severity: text("severity").notNull(), techniques: text("techniques").notNull(),
   evidence: text("evidence").notNull(), idempotency: text("idempotency"),
-}, t => [index("events_owner_time").on(t.owner,t.timestamp), uniqueIndex("events_idempotency").on(t.owner,t.idempotency)]);
+}, t => [index("events_owner_time").on(t.owner,t.timestamp), uniqueIndex("events_idempotency").on(t.owner,t.idempotency), index("events_owner_process").on(t.owner,t.processId)]);
 
 export const alerts = sqliteTable("alerts", {
   id: text("id").primaryKey(), owner: text("owner").notNull(),
@@ -42,6 +46,14 @@ export const indicators = sqliteTable("indicators", {
   // Attribution and lifetime. Null source means a manual entry; null expiry never expires.
   source: text("source"), expiresAt: text("expires_at"), updatedAt: text("updated_at"),
 }, t => [uniqueIndex("indicator_owner_value").on(t.owner,t.value)]);
+
+// Detection rules that people wrote in the workspace. A rule stays off until its current version has been tested.
+export const customRules = sqliteTable("custom_rules", {
+  id: text("id").primaryKey(), owner: text("owner").notNull(), title: text("title").notNull(),
+  definition: text("definition").notNull(), enabled: integer("enabled").notNull().default(0),
+  createdAt: text("created_at").notNull(), updatedAt: text("updated_at").notNull(),
+  testedAt: text("tested_at"), result: text("result"),
+}, t => [index("custom_rules_owner").on(t.owner)]);
 
 // Automatic feed downloads, one row per workspace and source once an owner has used the switch. No row means off.
 // Backups leave it out, so a restored workspace starts with downloads off.

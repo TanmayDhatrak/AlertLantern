@@ -111,7 +111,7 @@ export async function run(argv = process.argv.slice(2)) {
       : result.falsePositivesPer10000 - primary.falsePositivesPer10000 }));
 
   const models = {};
-  for (const file of ['lib/rules.ts', 'data/baseline-model.json', 'data/flow-model.json', 'data/mitre-catalog.json'])
+  for (const file of ['lib/rules.ts', 'data/command-model.json', 'data/flow-model.json', 'data/mitre-catalog.json'])
     models[file] = await digest(file);
   const manifest = {
     format: 'opensoc-evaluation-manifest-v1', created_at: new Date().toISOString(),

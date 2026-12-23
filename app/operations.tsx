@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {Database,Download,Globe,Info,KeyRound,ShieldCheck,Upload} from 'lucide-react';
 import {Badge,Modal,date,download,type Row} from './widgets';
 import {api, request, type PanelActions} from './workspace';
+import {LearnedPatterns} from './learning';
 
 async function exportBackup(latest:boolean) {
  const response=await request(latest?'backup/latest':'backup');
@@ -19,7 +20,8 @@ export function Operations({settings,log,createToken,busy,act,role}:PanelActions
    <strong>Workspace access · {role}</strong>
    <p>{owner?'Manage access tokens, indicators, exports and investigations.':role==='analyst'?'Review evidence, ingest events, and update alerts and investigations.':'Read-only access to evidence and investigations.'}</p>
   </div></div>
-  <section className="panel"><div className="panel-header"><div><h2>Detection engine status</h2><p>Capabilities available in this deployment</p></div><span className="label">v{settings.version}</span></div><div className="engine-status-list">{settings.engines.map((e:Row,i:number)=><div key={e.name}><span className="engine-number">0{i+1}</span><div><strong>{e.name}</strong><small className="subtext">{e.detail}</small></div><Badge value={e.status}/></div>)}</div></section>
+  <section className="panel"><div className="panel-header"><div><h2>Detection engine status</h2><p>Capabilities available in this deployment</p></div><span className="label">v{settings.version}</span></div><div className="engine-status-list">{settings.engines.map((e:Row,i:number)=><div key={e.name}><span className="engine-number">{String(i+1).padStart(2,'0')}</span><div><strong>{e.name}</strong><small className="subtext">{e.detail}</small></div><Badge value={e.status}/></div>)}</div></section>
+  <LearnedPatterns/>
   {owner&&<>
    <section className="panel">
     <div className="panel-header">

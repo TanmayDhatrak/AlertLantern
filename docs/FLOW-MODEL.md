@@ -14,7 +14,7 @@ These figures measure the classifier at its threshold, separately from the appli
 ## Method and limits
 
 - The training partition contains 175,341 rows. Identical vectors of the selected 26 numeric measurements stay together. The first byte of a SHA-256 digest of their little-endian float64 representation assigns values below 51 to calibration. The other rows fit 80 gradient-boosted trees, with at most 15 leaves each. The split gives 140,231 fitting and 35,110 calibration rows.
-- Logistic calibration uses only calibration margins. The score cutoff was fixed at 0.95 before evaluating test labels. Identifiers, record position, attack class and label are excluded from features. The separate synthetic text baseline remains unchanged.
+- Logistic calibration uses only calibration margins. The score cutoff was fixed at 0.95 before evaluating test labels. Identifiers, record position, attack class and label are excluded from features. The [command model](COMMAND-MODEL.md) is separate.
 - The official test split contains 8,693 records with exact model input vectors seen during fitting or calibration. The second result excludes them and keeps the first occurrence of each remaining vector. A feature match does not imply two underlying network sessions are identical. Collapsing repeats changes prevalence. The reduced set still shares the same collection environment.
 - UNSW-NB15 is a controlled research dataset. Its features can encode collection-specific behavior. Assess a separately sourced environment and preserve a new untouched test set before further tuning. No raw training or test records ship with the application.
 

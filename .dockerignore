@@ -35,7 +35,7 @@
 !vendor/*.md
 !data/
 data/**
-!data/baseline-model.json
+!data/command-model.json
 !data/flow-evaluation.json
 !data/flow-model.json
 !data/mitre-catalog.json

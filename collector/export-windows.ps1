@@ -33,6 +33,11 @@ function ConvertTo-AlertLanternEvent {
         message = "Windows $LogName event $($Record.Id)"
         idempotency_key = "windows-$($Record.MachineName)-$($Record.RecordId)-$($utc.Ticks)"
     }
+    if ($Record.Id -eq 4688) {
+        # Event 4688 names the new process NewProcessId and the program that started it ProcessId.
+        $event.parent_process = $fields['ParentProcessName']
+        $event.process_id = $fields['NewProcessId']; $event.parent_process_id = $fields['ProcessId']
+    }
     foreach ($name in 'TargetSid','ServiceFileName','ImagePath') {
         if ($fields[$name]) { $event[$name] = $fields[$name] }
     }

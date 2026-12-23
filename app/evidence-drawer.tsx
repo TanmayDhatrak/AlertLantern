@@ -1,8 +1,10 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeft,ArrowUpRight,ChevronRight,Download,Eye,FolderOpen,Globe,Link2,Plus,Search,Send,Server,Shield,UserRound,X} from 'lucide-react';
+import {ArrowLeft,ArrowUpRight,ChevronRight,Download,Eye,FolderOpen,Globe,Link2,ListFilter,Plus,Search,Send,Server,Shield,UserRound,Waypoints,X} from 'lucide-react';
 import {Badge,download,date,type Row} from './widgets';
 import {Pagination} from './analytics';
+import {ProcessTree} from './process-tree';
+import {decisionMessage} from './learning';
 import {api,parameters,type Detail,type Filters,type PanelActions,type Scope} from './workspace';
 import {entryLabel} from './drawer-history';
 import {edgePath} from './graph-path';
@@ -13,6 +15,7 @@ type Actions=PanelActions & {
  close:()=>void; back?:()=>void; update:(data:Row)=>void; show:(next:Detail)=>void;
  trail?:Detail[]; jump?:(index:number)=>void;
  explore:(filters:Filters,scope?:Scope)=>void; createCase:()=>void;
+ makeRule?:(event:Row)=>void; openStory:(alert:Row)=>void;
 };
 export function EvidenceDrawer(props:Actions){
  const {detail:{kind,data:selected},close,back,modalOpen,trail=[],jump}=props;
@@ -53,6 +56,8 @@ export function EvidenceDrawer(props:Actions){
    </nav>}
    <div className="drawer-content"><div className="detail-badges"><Badge value={selected.severity}/>{selected.status&&<Badge value={selected.status}/>} {!!selected.sample&&<span className="label">SAMPLE</span>}</div><h2>{selected.title||selected.message}</h2><div className="mono muted detail-id">{selected.id}</div>{kind!=='case'&&<><div className="detail-facts">{[['Host',selected.host],['Account',selected.user||'unknown'],['Source IP',selected.src_ip||'unknown'],['Source',selected.source],['Risk score',`${selected.risk}/100`],['Time',date(selected.event_timestamp||selected.timestamp||selected.created_at)]].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div><div className="technique-tags">{selected.techniques?.map((t:string)=><a key={t} target="_blank" rel="noreferrer" href={`https://attack.mitre.org/techniques/${t.replace('.','/')}/`}>{t}<ArrowUpRight size={12}/></a>)}</div><h3>Detection evidence</h3><div className="evidence-list">{selected.evidence?.length?selected.evidence.map((e:Row,i:number)=><div className="evidence-item" key={i}><Shield size={18}/><div><small>{e.engine.toUpperCase()}</small><strong>{e.title}</strong><p>{e.detail}</p></div></div>):<p className="padded muted">No configured detection matched. This does not establish safety.</p>}</div></>}
     {kind==='event'&&<><h3>Normalized log</h3><pre className="code-block">{JSON.stringify(selected.raw,null,2)}</pre>{selected.command&&<><h3>Command evidence</h3><pre className="code-block">{selected.command}</pre></>}</>}
+   {kind==='event'&&props.makeRule&&<div className="drawer-actions"><button className="button subtle" disabled={props.busy} onClick={()=>props.makeRule!(selected)}><ListFilter size={15}/>Make a rule from this event</button></div>}
+   {kind==='event'&&selected.action==='process'&&<ProcessTree key={selected.id} eventId={selected.id} {...props}/>}
    {kind==='alert'&&<AlertReview {...props}/>}
    {kind==='case'&&<CaseActions {...props}/>}
   </div>
@@ -231,7 +236,7 @@ function AlertGraph({graph,current,open,busy}:{graph:Row;current:string;open:(ki
 }
 
 function AlertReview(props:Actions){
- const {detail:{data},act,busy,show,role,createCase,update,settings}=props;
+ const {detail:{data},act,busy,show,role,createCase,update,settings,notify}=props;
  const [review,setReview]=useState<Row|null>(null),[graph,setGraph]=useState<Row|null>(null);
  const writable=role!=='viewer';
  function open(kind:'event'|'alert'|'case',id:string){
@@ -252,7 +257,9 @@ function AlertReview(props:Actions){
     <button className="button subtle" disabled={busy} onClick={()=>open('event',data.event_id)}><Search size={15}/>Inspect source event</button>
     <button className="button subtle" disabled={busy} aria-expanded={!!graph} onClick={()=>void act(async()=>setGraph(await api('graph/'+data.id)))}>
      <Link2 size={15}/>{graph?'Refresh related alerts':'Map related alerts'}</button>
+    <button className="button subtle" disabled={busy} onClick={()=>props.openStory(data)}><Waypoints size={15}/>Read the incident story</button>
   </div>
+  {data.action==='process'&&<ProcessTree key={data.event_id} eventId={data.event_id} {...props}/>}
   {graph&&<AlertGraph graph={graph} current={data.id} open={open} busy={busy}/>}
   {review&&<>
     <Analyst run={run} settings={settings} role={role} busy={busy} review={review} open={open}/>
@@ -262,7 +269,7 @@ function AlertReview(props:Actions){
    <h3>Alert disposition</h3>
    <select aria-label="Alert status" value={data.status} disabled={busy} onChange={e=>{
     const status=e.target.value;
-    void act(async()=>{await api('alerts/'+data.id,'PATCH',{status});update({...data,status});},'Alert updated');
+    void act(async()=>{const r=await api('alerts/'+data.id,'PATCH',{status});update({...data,status});notify(decisionMessage(status,r.learning));});
    }}>{['open','investigating','resolved','false_positive'].map(s=><option key={s} value={s}>{s.replace('_',' ')}</option>)}</select>
   </>}
   {data.case_id?<button className="button subtle full-width" disabled={busy} onClick={()=>open('case',data.case_id)}>
@@ -319,7 +326,7 @@ function CaseActions(props:Actions){
   },message);
  }
  return <>
-  <p>{data.description||'No description added.'}</p>
+  <p className="case-text">{data.description||'No description added.'}</p>
   <h3>Linked evidence · {data.linked?.length||0}</h3>
   <div className="linked-alerts">{data.linked?.map((item:Row)=>
     <button className="linked-item" key={item.id} disabled={busy} onClick={()=>void act(async()=>show({kind:'alert',data:await api('alerts/'+item.id)}))}>

@@ -23,6 +23,9 @@ test("a chain needs three related alerts across three tactics", () => {
   assert.deepEqual(chainSignal(e, ["T1021"], [prior("a", 0, ["T1059.001"])]), [], "two alerts are not a chain");
   assert.deepEqual(chainSignal(e, ["T1003"], [prior("a", 0, ["T1003"]), prior("b", 1, ["T1110"])]), [],
     "three alerts in one tactic are not a multi-stage chain");
+  assert.ok(tacticsFor(["T1053.005"]).size >= 3);
+  assert.deepEqual(chainSignal(e, ["T1053.005"], [prior("a", 0, ["T1053.005"]), prior("b", 1, ["T1053"]), prior("c", 2, ["T1053.005"])]), [],
+    "one repeated technique is not a chain, even when it belongs to three tactics");
   const [signal] = chainSignal(e, ["T1021"], [prior("a", 0, ["T1059.001"]), prior("b", 2, ["T1003"])]);
   assert.equal(signal.title, "Multi-stage activity across related alerts");
   assert.match(signal.detail, /2 earlier alert\(s\) within 30 hour\(s\)/);

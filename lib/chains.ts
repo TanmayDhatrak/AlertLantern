@@ -1,6 +1,7 @@
 import catalog from "../data/mitre-catalog.json" with { type: "json" };
 import type { Evidence, SecurityEvent } from "./types";
-import { identity } from "./context-signals";
+import { identity } from "./identity";
+import { computer } from "./services";
 
 // Longer correlation: an alert is linked to earlier alerts that share its host or account within a
 // fixed window in the same sample or live scope. Shared entities and timing suggest, but never prove,
@@ -8,6 +9,8 @@ import { identity } from "./context-signals";
 export const CHAIN_HOURS = 72;
 export const CHAIN_MIN_ALERTS = 3;
 export const CHAIN_MIN_TACTICS = 3;
+// One technique can belong to several tactics, so repeats of a single alert must not look like several stages.
+export const CHAIN_MIN_TECHNIQUES = 3;
 const HOUR_MS = 3_600_000;
 
 export type PriorAlert = { id: string; title: string; timestamp: string; host: string; user: string;
@@ -24,7 +27,7 @@ const key = (value: string) => identity(value).toLowerCase();
 
 /** Earlier alerts in scope and window that share the event's host or account, with the reason for each link. */
 export function chainLinks(event: SecurityEvent, prior: PriorAlert[]): ChainLink[] {
-  const host = key(event.host), account = key(event.user), at = Date.parse(event.timestamp);
+  const host = computer(event.host).toLowerCase(), account = key(event.user), at = Date.parse(event.timestamp);
   if (!host && !account) return [];
   const links: ChainLink[] = [];
   for (const a of prior) {
@@ -44,7 +47,8 @@ export function chainSignal(event: SecurityEvent, techniques: string[], prior: P
   const byId = new Map(prior.map(a => [a.id, a]));
   const tactics = tacticsFor(techniques);
   for (const link of links) for (const t of tacticsFor(byId.get(link.id)!.techniques)) tactics.add(t);
-  if (links.length + 1 < CHAIN_MIN_ALERTS || tactics.size < CHAIN_MIN_TACTICS) return [];
+  const different = new Set([...techniques, ...links.flatMap(l => byId.get(l.id)!.techniques)].map(id => id.split(".")[0]));
+  if (links.length + 1 < CHAIN_MIN_ALERTS || tactics.size < CHAIN_MIN_TACTICS || different.size < CHAIN_MIN_TECHNIQUES) return [];
   const hours = Math.max(1, Math.round((Date.parse(event.timestamp) - Date.parse(links[0].timestamp)) / HOUR_MS));
   const shown = links.slice(-5).map(l => `${l.title} at ${l.timestamp} (${l.reasons.join(", ")})`).join("; ");
   return [{ engine: "chain", title: "Multi-stage activity across related alerts", score: 80,

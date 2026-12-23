@@ -3,6 +3,10 @@ import { parseCSV, redactString } from '@/lib/engine';
 import { rules } from '@/lib/rules';
 import { sampleEvents, smokeFixtures } from '@/lib/samples';
 import { evaluate, EvaluationInputError } from '@/lib/evaluation';
+import { LEARN_MIN } from '@/lib/feedback';
+import { learned, standing } from '@/lib/server/learning';
+import { practiceCase, practiceList, scorePractice } from '@/lib/practice';
+import { drillList, drillStart, playDrill } from '@/lib/drills';
 import { aiStatus, investigate, InvestigationInputError } from '@/lib/investigator';
 import catalog from '@/data/mitre-catalog.json';
 import {
@@ -13,6 +17,10 @@ import { ingest } from '@/lib/server/ingest';
 import { caseDetail, createCase, updateCase } from '@/lib/server/cases';
 import { list, overview, scopeFor, scopeSQL, joins, alertById, relatedEvidence, revisionStream } from '@/lib/server/queries';
 import { alertGraph } from '@/lib/server/graph';
+import { processTree } from '@/lib/server/tree';
+import { activeRules, createRule, deleteRule, listRules, testRule, updateRule } from '@/lib/server/rules';
+import { entities } from '@/lib/server/entities';
+import { incident, incidents } from '@/lib/server/incidents';
 import { addIndicators } from '@/lib/server/intelligence';
 import { feedPreview, feedStatus, runDueFeeds, setSchedule } from '@/lib/server/feeds';
 import { withStatus } from '@/lib/indicator-status';
@@ -24,17 +32,22 @@ const version='2.2.0';
 
 async function settings(request:Request,s:Session){
   const ai=aiStatus(config);
-  const owner=s.role==='owner';
+  const owner=s.role==='owner',own=(await activeRules(s.owner)).length;
   return json({
     user:{email:request.headers.get('oai-authenticated-user-email')||'',role:s.role},
     ai, retentionDays:retentionDays(),
     snapshot:owner?await snapshotStatus(s.owner):{enabled:false,last:null},
     engines:[
       {name:'Rules',status:'active',detail:rules.length+' curated rules · Sigma selection subset'},
-      {name:'ML baseline',status:'baseline',detail:'Naive Bayes · 40 synthetic training sentences'},
+      {name:'Your own rules',status:own?'active':'off',detail:own+' turned on in the Rule workshop · live events only'},
+      {name:'Microsoft 365, email and DNS',status:'active',detail:'Sign-in prompts and countries · sender and attachment checks · odd DNS names'},
+      {name:'Command model',status:'advisory',detail:'Windows commands · words and letter groups · review only'},
+      {name:'Process tree',status:'active',detail:'Parent program of each command · Windows and Linux'},
       {name:'Network flow model',status:'advisory',detail:'UNSW-NB15 · 26 numeric fields · review only'},
       {name:'Correlation',status:'active',detail:'10-minute authentication and multi-stage sequences'},
+      {name:'Small warnings over days',status:'active',detail:'4 different findings about one account within 7 days'},
       {name:'Threat intelligence',status:'active',detail:'Reviewed indicators and MITRE ATT&CK catalog'},
+      {name:'Learning from decisions',status:'active',detail:LEARN_MIN+' matching false positives lower the priority · alerts are never hidden'},
       {name:'AI investigator',status:ai.local||ai.hosted?'configured':'evidence only',
         detail:'Evidence review available · Local endpoint '+(ai.local?'configured':'off')+' · Hosted endpoint '+(ai.hosted?'configured':'off')}
     ],
@@ -60,12 +73,24 @@ async function read(request:Request,s:Session,path:string,p:URLSearchParams){
   }
   if(path==='coverage'){
     const totals=await rows('SELECT j.value AS technique,count(*) AS n FROM '+joins+',json_each(a.techniques) j WHERE a.owner=?'+scopeSQL(scope)+' GROUP BY j.value',owner);
-    const counts=new Map(totals.map(t=>[t.technique,t.n]));
+    const counts=new Map(totals.map(t=>[t.technique,t.n])),own=await activeRules(owner);
     return json({catalog:{retrievedAt:catalog.retrievedAt,source:catalog.source,sha256:catalog.sha256,total:catalog.techniques.length},
-      tactics:catalog.tactics,techniques:catalog.techniques.map(t=>({...t,rules:rules.filter(r=>r.technique===t.id).map(r=>r.title),alerts:counts.get(t.id)||0})),rules});
+      tactics:catalog.tactics,techniques:catalog.techniques.map(t=>({...t,rules:[...rules.filter(r=>r.technique===t.id).map(r=>r.title),...own.filter(r=>r.technique===t.id).map(r=>r.title+' (your rule)')],alerts:counts.get(t.id)||0})),rules});
   }
+  if(path==='practice')return json({cases:practiceList(),drills:drillList()});
+  if(path==='learning')return json(await learned(owner));
+  if(path==='rules')return json(await listRules(owner));
+  if(path==='entities')return json(await entities(owner,scope));
+  if(path==='incidents')return json(await incidents(owner,scope));
   const [kind,key]=path.split('/');
+  if(key&&kind==='practice'){
+    const item=practiceCase(key)??drillStart(key);
+    if(!item)throw new APIError(404,'Practice case not found.');
+    return json(item);
+  }
   if(key&&kind==='graph')return json(await alertGraph(owner,key));
+  if(key&&kind==='incidents')return json(await incident(owner,key));
+  if(key&&kind==='tree')return json(await processTree(owner,key));
   if(key&&kind==='alerts')return json(await alertById(owner,key));
   if(key&&kind==='cases')return caseDetail(owner,key);
   if(key&&kind==='events'){
@@ -91,22 +116,27 @@ async function change(request:Request,s:Session,path:string){
       await write(s,'token.revoked',key,[sql('UPDATE api_tokens SET revoked=1 WHERE id=? AND owner=?',key,owner)]);
     }else if(kind==='intelligence'&&key){
       await write(s,'indicator.deleted',key,[sql('DELETE FROM indicators WHERE id=? AND owner=?',key,owner)]);
+    }else if(kind==='rules'&&key){
+      await deleteRule(s,key);
     }else throw new APIError(404,'API endpoint not found.');
     return json({ok:true});
   }
   const b=await body(request);
   if(method==='PATCH'){
     if(key&&kind==='cases')return updateCase(s,key,b);
+    if(key&&kind==='rules')return updateRule(s,key,b);
     if(key&&kind==='alerts'){
       if(!['open','investigating','resolved','false_positive'].includes(b.status))throw new APIError(400,'Invalid alert status.');
-      await alertById(owner,key);
+      const alert=await alertById(owner,key);
       await write(s,'alert.status',key+' '+b.status,[sql('UPDATE alerts SET status=? WHERE id=? AND owner=?',b.status,key,owner)]);
-      return json({ok:true});
+      return json({ok:true,learning:await standing(owner,alert)});
     }
     throw new APIError(404,'API endpoint not found.');
   }
   if(method!=='POST')throw new APIError(405,'Method not allowed.');
   if(path==='cases')return createCase(s,b);
+  if(path==='rules')return createRule(s,b);
+  if(path==='rules/test')return testRule(s,b);
   if(path==='ingest'){
     let input=b.events;
     if(b.csv!==undefined){
@@ -133,6 +163,18 @@ async function change(request:Request,s:Session,path:string){
     await write(s,'benchmark.completed',result.total+' cases evaluated',[
       sql('INSERT INTO benchmarks (id,owner,timestamp,dataset,result) VALUES (?,?,?,?,?)',id(),owner,now(),dataset,JSON.stringify(result))
     ]);
+    return json(result);
+  }
+  // Scoring reads fixed made-up cases. Nothing is written, so viewers can practise too.
+  if(path==='practice'){
+    if(b.drill_id!==undefined){
+      // The workspace's own rules take part, so a new rule can be seen at work.
+      const played=playDrill(requireValue(b.drill_id),b.actions,b.at,await activeRules(owner));
+      if(!played)throw new APIError(404,'Drill not found.');
+      return json(played);
+    }
+    const result=scorePractice(requireValue(b.case_id),b.answers&&typeof b.answers==='object'&&!Array.isArray(b.answers)?b.answers:{});
+    if(!result)throw new APIError(404,'Practice case not found.');
     return json(result);
   }
   if(path==='investigate'){
@@ -164,7 +206,7 @@ async function handle(request:Request){
     await throttle(s,path,request.method);
     if(request.method==='GET')return await read(request,s,path,url.searchParams);
     const response=await change(request,s,path);
-    if(response.ok&&path!=='investigate'&&path!=='tokens'){
+    if(response.ok&&path!=='investigate'&&path!=='practice'&&path!=='rules/test'&&path!=='tokens'){
       try{await dailySnapshot(s);}catch{console.warn('AlertLantern snapshot was not completed. Review backup limits and storage.');}
       // Hosts without a timer still update: the first change after a download is due starts it in the background.
       waitUntil(runDueFeeds(s.owner).catch(()=>console.warn('AlertLantern feed check was not completed.')));

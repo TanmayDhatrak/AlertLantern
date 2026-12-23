@@ -14,4 +14,8 @@ The project has no endorsement from MITRE.
 The optional flow classifier was trained on UNSW-NB15. The source dataset
 is excluded from this distribution. Dataset access and use are governed by
 its provider. See docs/FLOW-MODEL.md for provenance and citations.
+The command model was trained on commands from Atomic Red Team (MIT), tldr pages
+(CC BY 4.0), the Microsoft PowerShell documentation (CC BY 4.0, code samples MIT)
+and evtx-baseline by Nextron Systems (Apache 2.0). The distribution holds word
+weights, not the source commands. See docs/COMMAND-MODEL.md for versions and links.
 Model downloads for optional local ranking are separate from this repository.

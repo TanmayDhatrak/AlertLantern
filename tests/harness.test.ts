@@ -83,9 +83,9 @@ test("ablation removes a component at its source, including what depends on it",
   assert.equal(noChain.incidents.links, 0);
   assert.equal(noChain.tp, base.tp);
   assert.deepEqual(noChain.disabled, ["chain"]);
-  // The flow classifier and text baseline share an evidence label but are separate components.
+  // The flow classifier and command model share an evidence label but are separate components.
   assert.equal(component({ engine: "ml", title: "Network flow needs review", detail: "", score: 45 }), "flow");
-  assert.equal(component({ engine: "ml", title: "Suspicious language baseline", detail: "", score: 60 }), "ml");
+  assert.equal(component({ engine: "ml", title: "Command resembles known attack commands", detail: "", score: 45 }), "ml");
   assert.throws(() => evaluate(scenario(), { disable: ["unknown"] }), EvaluationInputError);
   assert.throws(() => evaluate(scenario(), { pipeline: "everything" as never }), EvaluationInputError);
 });

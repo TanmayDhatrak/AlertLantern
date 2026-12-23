@@ -21,6 +21,22 @@
 - Fixed the Feodo Tracker preview and configured model providers on Cloudflare Workers. Both used a redirect setting that the Workers runtime rejects, so every request failed before it was sent. Redirects are still never followed.
 - The browser demo loads 34 more synthetic events that show an unusually busy host and alerts linked only by an address or a file. The shared sample set in the lab still has 44 events.
 
+- Replaced the text baseline, which was trained on 40 authored sentences, with a command model trained on 4,936 public Windows commands. It reads words, word pairs and letter groups. On the same held-out tests it flags 48.0% of attack commands, against 7.7% before, and none of 210 commands from an unseen Windows 10 machine, against 3.8%. It names the wording that raised the score. It reads Windows process commands only and is advisory, so it no longer opens an alert on its own. See the [model card](docs/COMMAND-MODEL.md) for its limits.
+- Added a [process tree](docs/PROCESS-TREE.md). Each command shows which program started it and what it started next. A document or web server that starts a command tool raises an alert, while the same command typed by an administrator does not. Adds migration `0005_process_lineage.sql`, which must be applied before deploying. Backups made before this change still restore.
+- Added practice cases: five made-up incidents, one of them a false alarm. You investigate, decide and get a score with an explanation for each answer and the records you missed. Nothing is stored.
+- The app learns from false-positive decisions. After three matching marks, new alerts with the same finding, computer, account, address, program and command lose up to 15 risk points and say why. They always stay alerts. Critical alerts, multi-stage chains and threat indicator matches keep their priority, and one confirmed alert or a reopened mark ends the effect.
+- Event search understands [questions in plain language](docs/SEARCH.md), such as failed logins followed by a success on the same computer, and shows the exact query it ran. Search words are now matched one by one instead of as a single phrase. Use quotes for a phrase. The event list returns `ran` in place of `interpreted`.
+- Fixed multi-stage chains that formed from one repeated alert. A technique that belongs to three ATT&CK tactics counted as three stages. A chain now needs three different techniques.
+- The browser demo has 6 more synthetic events, 84 in total, that show the same command started by a document and by an administrator.
+- Added a [rule workshop](docs/RULES.md). Write a detection rule in the app, test it on up to 30 days of stored events and see what it would have caught, what already had an alert and what was marked as a false alarm. A rule can be turned on only after its current version was tested. Rules can be copied as Sigma.
+- Added [incident stories](docs/INCIDENTS.md). Alerts that share a person or computer become one timeline that says how it began, what followed, what was affected and what is not known. Every line opens its record. One click opens a case with all linked alerts.
+- Added [risk scores for people and computers](docs/INCIDENTS.md#people-and-computers). Different findings add up over 14 days and count less as they age. Four different small warnings within a week raise one alert.
+- Added three live attacks to practice. Records arrive while a clock runs, and your actions change what happens next.
+- Added [Microsoft 365, email and DNS logs](docs/ONLINE-LOGS.md): five curated rules and eleven checks, for example for repeated sign-in prompts, imitated sender domains and data hidden in DNS names. All limits are starting points and were tested with made-up records only.
+- Cases can link up to 50 alerts at once, and a case description keeps its line breaks.
+- Adds migration `0006_online_logs_and_rules.sql`, which must be applied before deploying. Backups now include your rules. Backups made before this change still restore.
+- The browser demo has 45 more synthetic events, 129 in total, with 19 alerts and 9 hosts. They show one incident from an email to a laptop to a cloud account, and small warnings that add up over four days.
+
 ## Community launch
 
 - Published the original dashboard and detection engine with a browser-only sample database and a persistent loopback lab.

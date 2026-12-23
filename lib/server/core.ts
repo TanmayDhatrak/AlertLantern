@@ -93,7 +93,7 @@ export async function authenticate(request:Request,path:string):Promise<Session>
   const ownerOnly=/^(samples|tokens|backup|retention)(\/|$)/.test(path) || (path.startsWith('intelligence')&&
     (request.method!=='GET'||path!=='intelligence'));
   if(ownerOnly&&session.role!=='owner')throw new APIError(403,'This action is reserved for the workspace owner.');
-  if(request.method!=='GET'&&session.role==='viewer'&&path!=='investigate')
+  if(request.method!=='GET'&&session.role==='viewer'&&path!=='investigate'&&path!=='practice')
     throw new APIError(403,'This account has read-only access.');
   return session;
 }

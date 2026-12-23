@@ -25,6 +25,7 @@ assert.ok(alerts.length);
 await call('cases',{title:'Synthetic case',alert_id:alerts[0].id});
 await call('intelligence',{type:'ip',value:'192.0.2.22',note:'Reserved documentation address'});
 await call('benchmarks',{});
+await call('rules',{rule:{title:'Synthetic rule',description:'',source:'windows',action:'process',when:[{field:'command',op:'contains',values:['sample'],all:false}],except:[],level:'low',technique:'',advice:''}});
 await call('tokens',{name:'Must be omitted from offline recovery'});
 const backup=await call('backup');
 assert.equal(backup.format,'opensoc-backup-v1');
@@ -36,7 +37,7 @@ try {
   assert.equal(processResult.status,0,processResult.stderr||'Python verification failed');
   const result=JSON.parse(processResult.stdout);
   assert.equal(result.restored,true);
-  for(const key of ['events','cases','alerts','indicators','benchmarks','audit']){
+  for(const key of ['events','cases','alerts','indicators','benchmarks','audit','custom_rules']){
     assert.ok(result.counts[key]>0);
     assert.equal(result.counts[key],backup.tables[key].length);
   }

@@ -41,7 +41,7 @@ test('a run writes aggregate results and a manifest that identifies the input an
   assert.equal(manifest.options.pipeline, 'full');
   assert.match(manifest.code.digests['lib/rules.ts'], /^[a-f0-9]{64}$/);
   assert.deepEqual(manifest.review, { labelMethod: null, reviewers: null, partitionRule: null, licence: null });
-  assert.equal(results.runs, 11);
+  assert.equal(results.runs, 16);
   assert.equal(results.ablation.find(a => a.configuration === 'without rules').recallChange, -1);
   assert.equal(results.primary.intervals.bootstrap.resamples, 200);
   assert.deepEqual(results.primary.rows, [], 'per-event rows are omitted by default');

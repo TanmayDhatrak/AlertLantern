@@ -8,7 +8,7 @@ The evaluation answers these questions, each separately:
 
 1. **Alert decision.** Across a representative mix of benign and malicious security events, how often does the complete pipeline raise an alert (risk ≥ 55) for malicious activity, and how often for benign activity?
 2. **Per-family behaviour.** How do precision, recall and false alarms vary by attack family, data source and environment?
-3. **Engine contribution.** What does each engine add or cost? The engines are rules, ten-minute correlation, behaviour baselines, multi-stage chains, indicators, the text baseline and the flow classifier.
+3. **Engine contribution.** What does each engine add or cost? The engines are rules, ten-minute correlation, behaviour baselines, multi-stage chains, indicators, the command model, the process tree, the sign-in, email and DNS checks, small warnings over days and the flow classifier.
 4. **ATT&CK mapping.** When the pipeline assigns techniques, how well do they agree with expert labels?
 5. **Incident linking.** Do multi-stage chains connect alerts that belong to one incident and keep unrelated activity apart?
 
@@ -22,7 +22,7 @@ Out of scope: end-to-end latency and load, which need staging infrastructure, an
 |---|---|---|
 | Rules and correlation | 12 authored functional cases. These overlap rule design and are a regression check only | No independent data |
 | Flow classifier | UNSW-NB15 test split and family holdouts. Distinct unseen vectors: 95.48% precision, 72.14% recall ([model card](FLOW-MODEL.md), [validation](VALIDATION.md)) | Single collection environment. Recall and false alarms miss targets |
-| Text baseline | None. Trained on 40 authored sentences | No validation |
+| Command model | Public commands with techniques and one Windows machine held out: 48.0% of 248 attack tests flagged, 0 of 210 commands on that machine ([model card](COMMAND-MODEL.md)) | Written tests, not real intrusions. Small sample of normal machine activity |
 | Behaviour baselines, multi-stage chains | Synthetic unit and intake tests | Not exercised by `POST /api/benchmarks` (see §8) |
 | Indicators | Synthetic matching tests | Results depend entirely on the feed. Evaluate the matching logic, not feed quality |
 

@@ -19,7 +19,7 @@ function context(event: SecurityEvent, history: SecurityEvent[]) {
 const failures = Array.from({ length: 5 }, (_, index) => login(index));
 const success = login(6, { outcome: "success" });
 
-test("all 19 curated rule IDs are unique and each rule has a matching event", () => {
+test("all 24 curated rule IDs are unique and each rule has a matching event", () => {
   const samples = sampleEvents(clock);
   const fixtures = [
     ...samples,
@@ -35,9 +35,12 @@ test("all 19 curated rule IDs are unique and each rule has a matching event", ()
     { eventSource: "iam.amazonaws.com", eventName: "CreateAccessKey", userIdentity: { type: "Root" } },
     { source: "linux", process: "/usr/bin/systemctl", command: "systemctl stop auditd" },
     { source: "linux", process: "systemctl", command: "systemctl enable /tmp/test.service" },
+    ...([["New-InboxRule", "ForwardTo", "x@example.org"], ["Set-Mailbox", "ForwardingSmtpAddress", "smtp:x@example.org"], ["Consent to application.", "ConsentType", "User"],
+      ["Add member to role.", "Role.DisplayName", "Global Administrator"], ["Set-AdminAuditLogConfig", "UnifiedAuditLogIngestionEnabled", "False"]]
+      .map(([Operation, Name, Value]) => ({ Workload: "Exchange", Operation, UserId: "a@example.com", Parameters: [{ Name, Value }] }))),
   ].map(row => normalize(row));
   assert.equal(new Set(rules.map(r => r.id)).size, rules.length);
-  assert.equal(rules.length, 19);
+  assert.equal(rules.length, 24);
   for (const rule of rules) assert.ok(fixtures.some(event => matchesRule(event, rule)), rule.title);
 });
 

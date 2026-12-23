@@ -1,5 +1,6 @@
 import type { Evidence, SecurityEvent } from "./types";
-import { identity } from "./context-signals";
+import { identity } from "./identity";
+import { isService } from "./services";
 import { BASELINE_DAYS, MIN_DAYS, MIN_HISTORY, VOLUME_FACTOR, VOLUME_MARGIN } from "./behavior";
 
 // Host volume uses stored hourly counts rather than event rows. Reads depend on the number of hosts and
@@ -52,6 +53,7 @@ export class HostVolume {
    * per host and hour, on the arrival that first takes the hour above the limit. Later hours are not history.
    */
   signal(event: SecurityEvent): Evidence[] {
+    if (isService(event.host)) return [];
     const mine = this.hours.get(hostKey(event.host)), hour = hourOf(event.timestamp);
     const current = (mine?.get(hour) ?? 0) + 1;
     if (!mine || current <= VOLUME_MARGIN) return [];

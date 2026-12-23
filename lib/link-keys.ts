@@ -1,4 +1,4 @@
-import { identity, origin } from "./context-signals";
+import { identity, origin } from "./identity";
 import { fieldValue } from "./event-fields";
 
 // Values that can connect two alerts besides a host or account. They are weaker evidence: many people can

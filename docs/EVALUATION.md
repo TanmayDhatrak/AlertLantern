@@ -43,7 +43,7 @@ These options support the [evaluation plan](EVALUATION-PLAN.md). They measure th
 
 - `pipeline: "full"` gives each sequence its own 30-day behaviour history and 72-hour prior alerts, as intake does, so baselines and multi-stage chains are measured. The default `window` keeps the original ten-minute replay.
 - A fixture with `warmup: true` and a `sequence` builds history but is never scored. `label` is optional on warm-up rows only.
-- `disable` lists components to switch off: `rules`, `sensor`, `ml` (text baseline), `flow`, `correlation`, `anomaly`, `intelligence`, `behavior` and `chain`. Evidence is removed where it is produced, so dependent engines see the reduced evidence. Intake never uses this option.
+- `disable` lists components to switch off: `rules`, `sensor`, `ml` (command model), `flow`, `correlation`, `anomaly`, `intelligence`, `behavior`, `chain`, `lineage` (process tree), `identity`, `email`, `dns` and `buildup` (small warnings over days). Evidence is removed where it is produced, so dependent engines see the reduced evidence. Intake never uses this option.
 - Optional per-fixture fields: `cluster` (the resampling unit, defaulting to the sequence), `family` and `incident`.
 - Every result adds:
   - Wilson intervals;
@@ -59,8 +59,8 @@ These options support the [evaluation plan](EVALUATION-PLAN.md). They measure th
 node scripts/evaluate-offline.mjs "$HOME\evaluation\fixtures.jsonl" --out "$HOME\evaluation\run-1" --dataset "Name" --ablate
 ```
 
-## Text model card
-The text model in `data/baseline-model.json` uses multinomial Naive Bayes over lowercase word tokens with Laplace smoothing. Training uses 20 authored benign and 20 authored suspicious sentences. This text classifier has no independent validation, and its scores are uncalibrated. It targets English text and can miss obfuscated, novel, context-dependent, multilingual or sparse events. Benign administrative tooling can trigger rules. A separate network flow benchmark does not evaluate the text classifier.
+## Command model card
+The model in `data/command-model.json` scores Windows process commands. Its data, held-out results and limits are in the [command model card](COMMAND-MODEL.md). It is advisory: its evidence scores 45, below the 55-point alert threshold. The fixture API and offline runner measure the whole engine, so use the card for the model's own results.
 
 ## Unverified acceptance targets
 - Precision, recall and threat F1 of at least 0.95
@@ -87,4 +87,4 @@ The [evaluation plan](EVALUATION-PLAN.md) turns these steps into concrete data r
 [UNB's dataset](https://www.unb.ca/cic/datasets/ids-2017.html) supplies labeled network flows and packet captures. It is not downloaded or scored by this release. Its numeric flow features require a dedicated feature adapter and independently trained flow classifier. Relabeling text fixtures as CIC data would be invalid. Research training and benchmark certification remain separate work.
 
 ## Reproduce
-`node scripts/test.mjs` runs platform checks. `node scripts/train-baseline.mjs` regenerates the authored baseline. `node scripts/sync-mitre.mjs` refreshes official metadata and records its digest. Refreshing metadata or the model requires rerunning tests and redeploying. `POST /api/benchmarks` evaluates labeled event fixtures and saves explicit provenance supplied by the caller.
+`node scripts/test.mjs` runs platform checks. `node scripts/sync-mitre.mjs` refreshes official metadata and records its digest. Refreshing metadata or the model requires rerunning tests and redeploying. `POST /api/benchmarks` evaluates labeled event fixtures and saves explicit provenance supplied by the caller.

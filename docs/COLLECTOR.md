@@ -8,7 +8,7 @@ Use Python 3.11 or later. The Windows check-only path uses the standard library,
 .\collector\export-windows.ps1 -CheckOnly -LogName Security -MaxEvents 100
 ```
 
-The script selects Security IDs 4624, 4625, 4688, 1102, 4697, 4728, 4732 and 4756 during the last 24 hours. It pipes selected fields into a local Python validator. It does not write a JSONL file, contact a service or start a background job. Where Security access is unavailable, a separately authorized `-LogName System -CheckOnly` run can validate the local data path. System entries do not establish coverage for Security events. There is no automatic fallback or privilege escalation.
+The script selects Security IDs 4624, 4625, 4688, 1102, 4697, 4728, 4732 and 4756 during the last 24 hours. It pipes selected fields into a local Python validator. It does not write a JSONL file, contact a service or start a background job. Where Security access is unavailable, a separately authorized `-LogName System -CheckOnly` run can validate the local data path. For process starts (4688) it includes the parent program and process numbers, which the [process tree](PROCESS-TREE.md) uses. System entries do not establish coverage for Security events. There is no automatic fallback or privilege escalation.
 
 **Use `-CheckOnly` for a local test.** Without that switch the Security exporter creates an unredacted file. Choose a new file in a private directory outside the source repository. Review the exported command lines, account names, IP addresses, hostnames and any other identifying values before considering transmission. Redaction covers common credential fields and patterns and can miss other sensitive values.
 
@@ -20,7 +20,7 @@ collector\.venv\Scripts\python.exe -m pip install -r collector\requirements-lock
 collector\.venv\Scripts\python.exe collector\app.py .\reviewed.jsonl --check
 ```
 
-The checker rejects an invalid input before sending or enqueueing any of it. Files must contain UTF-8 JSON objects, one per line, each with a message, command or event ID. Use ISO 8601 timestamps with a time zone. Limits are 16 MiB per file, 10,000 events, 64 KiB per prepared event, 100 fields per object and eight levels of nesting. Source keys must be unique within a file and at most 200 bytes. When absent, keys are generated from the line number and original line. Retrying the same unchanged file preserves those keys even after moving the file. Independent exports should use stable source keys, as the Windows exporter does.
+The checker rejects an invalid input before sending or enqueueing any of it. Files must contain UTF-8 JSON objects, one per line, each with a message, command or event ID. Use ISO 8601 timestamps with a time zone. Limits are 16 MiB per file, 10,000 events, 64 KiB per prepared event, 100 fields per object and eight levels of nesting. Raw Microsoft 365, email and DNS exports often have none of the three, so [import them in the app](ONLINE-LOGS.md#limits) instead. Source keys must be unique within a file and at most 200 bytes. When absent, keys are generated from the line number and original line. Retrying the same unchanged file preserves those keys even after moving the file. Independent exports should use stable source keys, as the Windows exporter does.
 
 ## Deferred delivery
 

@@ -107,6 +107,46 @@ export const rules: Rule[] = [
     description: "A systemd enable request referenced a temporary service definition.",
     remediation: "Check the unit definition, file owner, target host and installation change records.",
   },
+  {
+    id: "4d6d2a3e-5c0f-4a27-9f51-6a1f1f0c8b11", title: "Mailbox rule forwards, hides or deletes mail",
+    logsource: { product: "m365" },
+    detection: { selection: { Operation: ["New-InboxRule", "Set-InboxRule"], "message|contains": ["forwardto=", "forwardasattachmentto=", "redirectto=", "deletemessage=true", "movetofolder=rss", "movetofolder=archive", "movetofolder=conversation history"] }, filter: { outcome: "failure" }, condition: "selection and not filter" },
+    level: "high", score: 80, technique: "T1564.008",
+    description: "A mailbox rule sends mail elsewhere or moves it out of sight. Attackers use this to hide replies from the owner.",
+    remediation: "Ask the mailbox owner about the rule, check the sign-ins before it and look for sent payment requests.",
+  },
+  {
+    id: "a0b8c1f2-7d34-4c19-8f3b-0f5e2f6f7c22", title: "All mail of a mailbox is forwarded to an address",
+    logsource: { product: "m365" },
+    detection: { selection: { Operation: "Set-Mailbox", "message|contains": ["forwardingsmtpaddress=smtp:", "forwardingaddress="] }, filter: { outcome: "failure" }, condition: "selection and not filter" },
+    level: "high", score: 82, technique: "T1114.003",
+    description: "Forwarding was set for a whole mailbox, so every new email is copied elsewhere.",
+    remediation: "Check who owns the target address and whether an administrator approved the change.",
+  },
+  {
+    id: "c5f0be0a-20f6-4a53-8d39-8f6b1f3a9d33", title: "App received permission to read company data",
+    logsource: { product: "m365" },
+    detection: { selection: { Operation: ["Consent to application.", "Consent to application"] }, filter: { outcome: "failure" }, condition: "selection and not filter" },
+    level: "medium", score: 62, technique: "T1528",
+    description: "A person or administrator allowed an app to act for them. A harmful app keeps this access after a password change.",
+    remediation: "Check the publisher and the permissions of the app, and whether other people approved it as well.",
+  },
+  {
+    id: "e91c7d44-3b8a-4d0e-b9c6-5a7d0e8b4e44", title: "Administrator role given to a Microsoft 365 account",
+    logsource: { product: "m365" },
+    detection: { selection: { Operation: ["Add member to role.", "Add member to role"], "message|contains": ["global administrator", "company administrator", "privileged role administrator", "exchange administrator", "security administrator"] }, filter: { outcome: "failure" }, condition: "selection and not filter" },
+    level: "high", score: 84, technique: "T1098.003",
+    description: "An account received a role that can change settings for the whole organization.",
+    remediation: "Confirm who asked for the role and review what the account did afterwards.",
+  },
+  {
+    id: "1f7e6b58-94ad-4c65-a4f2-2d9c3b5a6f55", title: "Microsoft 365 audit log turned off",
+    logsource: { product: "m365" },
+    detection: { selection: { Operation: "Set-AdminAuditLogConfig", "message|contains": "unifiedauditlogingestionenabled=false" }, filter: { outcome: "failure" }, condition: "selection and not filter" },
+    level: "critical", score: 92, technique: "T1685.002",
+    description: "New activity in Microsoft 365 is no longer recorded.",
+    remediation: "Turn the audit log back on, find out who changed it and check independent sign-in records for the gap.",
+  },
 ];
 
 export const ruleRemediation = (techniques: string[]) => [...new Set(rules.filter(r=>techniques.includes(r.technique)).map(r=>r.remediation))];

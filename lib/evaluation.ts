@@ -1,11 +1,15 @@
 import { z } from 'zod';
 import catalog from '../data/mitre-catalog.json';
-import { analyze, component, COMPONENTS, normalize } from './engine';
+import { analyze, component, COMPONENTS, normalize, type Context } from './engine';
+import { remember } from './history';
+import { SIGNIN_DAYS } from './online-signals';
+import { BUILDUP_DAYS } from './buildup';
 import { BASELINE_DAYS, type BaselineHistory } from './behavior';
 import { HostVolume } from './host-volume';
 import { CHAIN_HOURS, chainLinks, tacticsFor, type PriorAlert } from './chains';
 import { WINDOW_MS } from './context-signals';
 import { fieldValue } from './event-fields';
+import { ancestors, LINEAGE_HOURS, LINEAGE_STEPS, type ProcessStart } from './process-tree';
 import type { SecurityEvent } from './types';
 
 export class EvaluationInputError extends Error {}
@@ -151,8 +155,8 @@ function prepare(input: unknown, index: number) {
 }
 
 // Per-sequence history, pruned by time. Pruning matches the windows each engine already applies.
-type History = { recent: SecurityEvent[]; baseline: BaselineHistory[]; alerts: PriorAlert[]; volume: HostVolume };
-const emptyHistory = (): History => ({ recent: [], baseline: [], alerts: [], volume: new HostVolume() });
+type History = { recent: SecurityEvent[]; baseline: BaselineHistory[]; alerts: PriorAlert[]; volume: HostVolume; context: Required<Context>; starts: (ProcessStart & { host: string })[] };
+const emptyHistory = (): History => ({ recent: [], baseline: [], alerts: [], volume: new HostVolume(), context: { custom: [], signIns: [], lookups: [], warnings: [] }, starts: [] });
 function prune<T extends { timestamp: string }>(list: T[], from: number) {
   let drop = 0;
   while (drop < list.length && Date.parse(list[drop].timestamp) < from) drop++;
@@ -185,12 +189,18 @@ export function evaluate(fixtures: unknown, input: EvaluationOptions = {}, maxFi
     const h = (sequence ? history.get(sequence) : undefined) ?? emptyHistory();
     if (sequence) history.set(sequence, h);
     prune(h.recent, f.time - WINDOW_MS);
+    prune(h.context.lookups, f.time - WINDOW_MS);
     if (full) {
       prune(h.baseline, f.time - BASELINE_DAYS * 86_400_000);
       prune(h.alerts, f.time - CHAIN_HOURS * 3_600_000);
+      prune(h.starts, f.time - LINEAGE_STEPS * LINEAGE_HOURS * 3_600_000);
+      prune(h.context.signIns, f.time - SIGNIN_DAYS * 86_400_000);
+      prune(h.context.warnings, f.time - BUILDUP_DAYS * 86_400_000);
     }
     const start = performance.now();
-    const finding = analyze(event, h.recent, indicators, full ? h.baseline : [], full ? h.alerts : [], disabled, full ? h.volume : undefined);
+    const finding = analyze(event, h.recent, indicators, full ? h.baseline : [], full ? h.alerts : [], disabled, full ? h.volume : undefined,
+      full && event.parent_id ? ancestors(event as ProcessStart, h.starts.filter(s => s.host === event.host)) : [],
+      full ? h.context : { lookups: h.context.lookups });
     const elapsed = performance.now() - start;
     const predicted = finding.risk >= 55;
     const chained = finding.evidence.some(e => e.engine === 'chain');
@@ -198,9 +208,11 @@ export function evaluate(fixtures: unknown, input: EvaluationOptions = {}, maxFi
     const linked = chained ? chainLinks(event, h.alerts) : [];
     if (sequence) {
       h.recent.push(event);
+      remember(h.context, event, finding);
       if (full) {
         h.baseline.push(event);
         h.volume.add(event);
+        if (event.process_id) h.starts.push(event as ProcessStart & { host: string });
         if (predicted) h.alerts.push({ id: event.id!, title: finding.title, timestamp: event.timestamp, host: event.host,
           user: event.user, techniques: finding.techniques, sample: event.sample });
       }

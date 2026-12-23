@@ -24,7 +24,7 @@ await build({entryPoints:['demo/client.jsx'],outfile:out+'/demo.js',bundle:true,
       let src=readFileSync(path,'utf8');
       for(const [from,to] of [
         ['Private environment','Synthetic data only'],['Private workspace','Interactive demo'],
-        ['Your security posture, in focus.','78 synthetic events. Explore an alert or create a case. Reload to reset.'],
+        ['Your security posture, in focus.','129 synthetic events. Explore an alert or create a case. Reload to reset.'],
         ['href="/signout-with-chatgpt?return_to=%2F"','href="./"'],['aria-label="Sign out"','aria-label="Reset demo" title="Reset demo"'],
         ['<LogOut size={16}/>','<RefreshCw size={16}/>'],
         [`{canEdit&&<button className="button primary" onClick={()=>setModal('import')}><Plus size={16}/>Ingest events</button>}`,

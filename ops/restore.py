@@ -10,9 +10,13 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TABLES = ("events", "alerts", "cases", "indicators", "audit", "benchmarks")
+TABLES = ("events", "alerts", "cases", "indicators", "audit", "benchmarks", "custom_rules")
+# Tables that older exports do not have. They restore as empty.
+NEW_TABLES = {"custom_rules"}
 LIMIT = 12 * 1024 * 1024
-JSON_FIELDS = {"raw", "evidence", "techniques", "notes", "tasks", "result"}
+JSON_FIELDS = {"raw", "evidence", "techniques", "notes", "tasks", "result", "definition"}
+# Fields that older exports do not have. They restore as empty text.
+ADDED_LATER = {"events": {"parent", "process_id", "parent_id", "country", "domain"}}
 
 
 def unique_pairs(pairs):
@@ -32,7 +36,7 @@ def unpack(path):
     body = json.loads(payload, object_pairs_hook=unique_pairs)
     if (not isinstance(body, dict) or body.get("format") != "opensoc-backup-v1"
             or body.get("truncated") or not isinstance(body.get("tables"), dict)
-            or set(body["tables"]) != set(TABLES)):
+            or set(body["tables"]) | NEW_TABLES != set(TABLES)):
         raise ValueError("Unexpected backup format or table set.")
     if not isinstance(body.get("created_at"), str) or not datetime.fromisoformat(body["created_at"]).tzinfo:
         raise ValueError("Missing export time.")
@@ -47,13 +51,14 @@ def restore(path, output=None):
             db.executescript(script.read_text(encoding="utf-8"))
         with db:
             for name in TABLES:
-                records = tables[name]
+                records = tables.get(name, [])
                 if not isinstance(records, list) or len(records) > 5000:
                     raise ValueError("Unexpected record count.")
                 # Column names derive exclusively from committed migrations.
                 schema = db.execute(f"PRAGMA table_info({name})").fetchall()
                 columns = [row[1] for row in schema if row[1] != "owner"]
-                required = {row[1] for row in schema if (row[3] or row[5]) and row[1] != "owner"}
+                added = ADDED_LATER.get(name, set())
+                required = {row[1] for row in schema if (row[3] or row[5]) and row[1] != "owner"} - added
                 marks = ",".join("?" for _ in columns)
                 insert = f"INSERT INTO {name} (owner,{','.join(columns)}) VALUES (?,{marks})"
                 for record in records:
@@ -62,9 +67,10 @@ def restore(path, output=None):
                         raise ValueError("Unexpected record fields.")
                     values = []
                     for field in columns:
-                        value = record.get(field)
-                        if field in JSON_FIELDS:
-                            expected = dict if field in {"raw", "result"} else list
+                        value = record.get(field, "" if field in added else None)
+                        # Only the test result of a rule may be missing.
+                        if field in JSON_FIELDS and (value is not None or field in required):
+                            expected = dict if field in {"raw", "result", "definition"} else list
                             if not isinstance(value, str) or not isinstance(json.loads(value), expected):
                                 raise ValueError("Unexpected structured field.")
                         if value is not None and type(value) not in (str, int):
@@ -87,7 +93,7 @@ def restore(path, output=None):
                 with closing(sqlite3.connect(staged)) as target:
                     db.backup(target)
                 os.link(staged, output)
-        return {"sha256": digest, "restored": output is not None, "counts": {k: len(tables[k]) for k in TABLES}}
+        return {"sha256": digest, "restored": output is not None, "counts": {k: len(tables.get(k, [])) for k in TABLES}}
 
 
 if __name__ == "__main__":

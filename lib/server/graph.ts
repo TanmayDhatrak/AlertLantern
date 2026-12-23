@@ -1,4 +1,5 @@
-import { identity } from '../context-signals';
+import { identity } from '../identity';
+import { computer } from '../services';
 import { fileHashes, sourceAddress } from '../link-keys';
 import { APIError, row, rows, type Row } from './core';
 import { joins } from './queries';
@@ -24,7 +25,8 @@ const key = (value: unknown) => typeof value === 'string' ? identity(value).toLo
 type Keys = Pick<LinkNode, 'host' | 'user' | 'src_ip' | 'hashes'>;
 export function reasons(a: Keys, b: Keys): Reason[] {
   const out: Reason[] = [];
-  if (key(a.host) && key(a.host) === key(b.host)) out.push({ type: 'host', value: identity(a.host) });
+  const host = (value: unknown) => typeof value === 'string' ? computer(value).toLowerCase() : '';
+  if (host(a.host) && host(a.host) === host(b.host)) out.push({ type: 'host', value: identity(a.host) });
   if (key(a.user) && key(a.user) === key(b.user)) out.push({ type: 'account', value: identity(a.user) });
   const ip = sourceAddress(a.src_ip);
   if (ip && ip === sourceAddress(b.src_ip)) out.push({ type: 'source_ip', value: ip });
@@ -87,7 +89,7 @@ export async function alertGraph(owner: string, alertId: string) {
   if (!start) throw new APIError(404, 'Alert not found.');
   const root = asNode(start);
   return expandGraph(root, async (node, exclude) => {
-    const host = key(node.host) || NONE, user = key(node.user) || NONE, ip = sourceAddress(node.src_ip), hashes = node.hashes ?? [];
+    const host = computer(node.host).toLowerCase() || NONE, user = key(node.user) || NONE, ip = sourceAddress(node.src_ip), hashes = node.hashes ?? [];
     if (host === NONE && user === NONE && !ip && !hashes.length) return [];
     // An address is compared as stored, in its normal form and as a mapped IPv4 address.
     const addresses = ip ? [ip, node.src_ip!.trim().toLowerCase(), '::ffff:' + ip] : [];

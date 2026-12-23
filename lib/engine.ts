@@ -3,10 +3,18 @@ import { rules } from "./rules";
 import { eventFields, ruleField } from "./event-fields";
 import { contextSignals, indicatorSignals } from "./context-signals";
 import { flowSignal } from "./flow-model";
+import { commandSignal } from "./command-model";
 import { behaviorSignals, type BaselineHistory } from "./behavior";
 import { chainSignal, type PriorAlert } from "./chains";
+import { lineageSignals, type ProcessStart } from "./process-tree";
 import type { HostVolume } from "./host-volume";
-import model from "../data/baseline-model.json" with { type: "json" };
+import { severityFor } from "./severity";
+import { customSignals, wildcard, type SavedRule } from "./custom-rules";
+import { dnsSignals, mailSignals, signInSignals, type Lookup, type SignIn } from "./online-signals";
+import { buildupSignal, type Warning } from "./buildup";
+export { severityFor };
+/** Stored history for the checks that need it, and the rules people wrote. Everything is optional. */
+export type Context = { custom?: SavedRule[]; signIns?: SignIn[]; lookups?: Lookup[]; warnings?: Warning[] };
 const secretKey = /password|passwd|secret|authorization|api[_-]?key|access[_-]?token|cookie|private[_-]?key/i;
 export function redactString(s: string): string {
   return s.replace(/\b(Bearer\s+)[A-Za-z0-9._~+\/-]+/gi,"$1[REDACTED]")
@@ -30,9 +38,7 @@ function matchValue(actual: string, expected: string | number, mode: string) {
   if (mode === "contains") return actual.includes(needle);
   if (mode === "startswith") return actual.startsWith(needle);
   if (mode === "endswith") return actual.endsWith(needle);
-  if (!needle.includes("*")) return actual === needle;
-  const escaped = needle.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*+/g, ".*");
-  return new RegExp("^" + escaped + "$", "s").test(actual);
+  return wildcard(actual, needle);
 }
 
 function selectionMatches(event: SecurityEvent, selection: Selection) {
@@ -66,20 +72,11 @@ export function matchesRule(event: SecurityEvent, rule: Rule): boolean {
   if (condition === "selection and not filter") return primary && !selectionMatches(event, filter!);
   return primary;
 }
-export function baselineScore(event:SecurityEvent){
-  const tokens=`${event.message} ${event.command} ${event.process} ${event.action} ${event.outcome}`.toLowerCase().match(/[a-z][a-z0-9_]{2,}/g)||[];
-  const known=tokens.filter(t=>model.vocabulary.includes(t)).slice(0,200);
-  let benign=0,malicious=0;
-  const bc=model.counts.benign as Record<string,number>,mc=model.counts.malicious as Record<string,number>;
-  for(const t of known){benign+=Math.log(((bc[t]||0)+1)/(model.totals.benign+model.vocabulary.length));malicious+=Math.log(((mc[t]||0)+1)/(model.totals.malicious+model.vocabulary.length));}
-  return {score:known.length?1/(1+Math.exp(Math.max(-30,Math.min(30,benign-malicious)))):.5,known:known.length};
-}
-export function severityFor(risk:number){return risk>=90?'critical':risk>=75?'high':risk>=55?'medium':risk>=30?'low':'info';}
-// Ablation components. The flow classifier and text baseline share the "ml" evidence label but are separate components.
-export const COMPONENTS=['rules','sensor','ml','flow','correlation','anomaly','intelligence','behavior','chain'] as const;
+// Ablation components. The flow classifier and command model share the "ml" evidence label but are separate components.
+export const COMPONENTS=['rules','sensor','ml','flow','correlation','anomaly','intelligence','behavior','chain','lineage','identity','email','dns','buildup'] as const;
 export const component=(e:Evidence)=>e.title==='Network flow needs review'?'flow':e.engine;
 // `disabled` exists for evaluation ablation only. Intake never passes it.
-export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicators:Indicator[]=[], baseline:BaselineHistory[]=[], priorAlerts:PriorAlert[]=[], disabled:ReadonlySet<string>=new Set(), hostVolume?:HostVolume):Finding {
+export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicators:Indicator[]=[], baseline:BaselineHistory[]=[], priorAlerts:PriorAlert[]=[], disabled:ReadonlySet<string>=new Set(), hostVolume?:HostVolume, above:ProcessStart[]=[], context:Context={}):Finding {
   const found:Evidence[]=[];
   // Drop disabled engines as evidence is produced, so dependent engines see the reduced evidence.
   const evidence={push:(...items:Evidence[])=>found.push(...items.filter(e=>!disabled.has(component(e)))),
@@ -91,14 +88,19 @@ export function analyze(event:SecurityEvent, recent:SecurityEvent[]=[], indicato
     evidence.push({engine:"sensor", title:"Network sensor alert", score:75,
       detail:"Review the source signature and affected service. No specific technique was inferred."});
   }
-  const ml=baselineScore(event);
-  if(ml.score>=.97&&ml.known>=3)evidence.push({engine:'ml',title:'Suspicious language baseline',detail:'Synthetic-trained text model score '+ml.score.toFixed(3)+'. Uncalibrated and not independently validated.',score:60});
+  // After the two checks above, so a workspace rule can only add evidence and never changes what a built-in check does.
+  if (context.custom?.length) evidence.push(...customSignals(event, context.custom));
+  const command = commandSignal(event);
+  if (command) evidence.push(command);
+  evidence.push(...lineageSignals(event, above));
   const flow = flowSignal(event);
   if (flow) evidence.push(flow);
   evidence.push(...contextSignals(event, recent, flaggedProcess), ...indicatorSignals(event, indicators),
-    ...behaviorSignals(event, baseline), ...(hostVolume?.signal(event) ?? []));
+    ...behaviorSignals(event, baseline), ...(hostVolume?.signal(event) ?? []),
+    ...signInSignals(event, recent, context.signIns ?? []), ...mailSignals(event), ...dnsSignals(event, context.lookups ?? []));
   // Only technique-bearing findings join a multi-stage chain; behaviour context alone never does.
   evidence.push(...chainSignal(event, [...new Set(evidence.flatMap(e=>e.technique?[e.technique]:[]))], priorAlerts));
+  evidence.push(...buildupSignal(event, found, context.warnings ?? []));
   const engines=new Set(found.map(e=>e.engine));
   const risk=found.length?Math.min(99,Math.max(...found.map(e=>e.score))+(engines.size>1?3:0)):0;
   const techniques=[...new Set(found.flatMap(e=>e.technique?[e.technique]:[]))];

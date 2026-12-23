@@ -2,12 +2,12 @@ import {env} from 'cloudflare:workers';
 import {dayOf} from '../host-volume';
 import {APIError,config,db,decode,digest,now,sql,write,type Row,type Session} from './core';
 
-const tables=['events','alerts','cases','indicators','benchmarks','audit'] as const;
+const tables=['events','alerts','cases','indicators','benchmarks','audit','custom_rules'] as const;
 // Bound the export before reading large fields into Worker memory.
 const wideColumns={
-  events:['raw','message','process','command','evidence','techniques','user','host','src_ip','dst_ip'],
+  events:['raw','message','process','command','parent','process_id','parent_id','country','domain','evidence','techniques','user','host','src_ip','dst_ip'],
   alerts:['evidence','summary','techniques','title'], cases:['notes','tasks','title','description'],
-  indicators:['value','note','source'],benchmarks:['dataset','result'],audit:['detail','actor','action']
+  indicators:['value','note','source'],benchmarks:['dataset','result'],audit:['detail','actor','action'],custom_rules:['title','definition','result']
 };
 const MAX=12*1024*1024;
 const limit=5000;

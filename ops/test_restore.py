@@ -37,6 +37,34 @@ class BackupTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.check(output)
 
+    def test_exports_from_before_and_after_the_process_tree_both_restore(self):
+        fields = "SELECT parent, process_id, parent_id FROM events"
+        self.check(self.directory / "older.sqlite")
+        with closing(sqlite3.connect(self.directory / "older.sqlite")) as db:
+            self.assertEqual(db.execute(fields).fetchone(), ("", "", ""))
+        self.tables["events"][0].update(parent="cmd.exe", process_id="pid:7", parent_id="pid:4")
+        self.check(self.directory / "newer.sqlite")
+        with closing(sqlite3.connect(self.directory / "newer.sqlite")) as db:
+            self.assertEqual(db.execute(fields).fetchone(), ("cmd.exe", "pid:7", "pid:4"))
+        self.tables["events"][0]["parent"] = None
+        with self.assertRaises((ValueError, sqlite3.IntegrityError)):
+            self.check()
+
+    def test_exports_with_and_without_rules_both_restore(self):
+        rules = "SELECT owner, title, enabled, result FROM custom_rules"
+        del self.tables["custom_rules"]
+        self.assertEqual(self.check(self.directory / "older.sqlite")["counts"]["custom_rules"], 0)
+        with closing(sqlite3.connect(self.directory / "older.sqlite")) as db:
+            self.assertEqual(db.execute(rules).fetchall(), [])
+        rule = dict(id="r", title="Synthetic rule", definition="{}", enabled=0, created_at="2026-10-28T13:00:00Z",
+            updated_at="2026-10-28T13:00:00Z", tested_at=None, result=None)
+        self.tables["custom_rules"] = [rule]
+        self.check(self.directory / "newer.sqlite")
+        with closing(sqlite3.connect(self.directory / "newer.sqlite")) as db:
+            self.assertEqual(db.execute(rules).fetchall(), [("offline-restore", "Synthetic rule", 0, None)])
+        rule["definition"] = "not JSON"
+        with self.assertRaises(ValueError): self.check()
+
     def test_unexpected_credentials_and_partial_backup_rejected(self):
         self.tables["api_tokens"] = []
         with self.assertRaises(ValueError): self.check()

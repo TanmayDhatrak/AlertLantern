@@ -1,4 +1,5 @@
 import { redactString } from '../engine';
+import { MAX_ALERTS } from '../story';
 import { APIError, id, json, now, requireValue, row, rows, sql, write, decode, type Session, type Row } from './core';
 import { alertById, asCase, caseCols, joins } from './queries';
 
@@ -17,23 +18,28 @@ function link(owner:string,caseId:string,alertId:string){
 }
 // In a D1 batch, changes() observes the immediately preceding statement.
 // A competing write must roll back the whole operation, including the audit record.
-const assertChanged=()=>sql("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('concurrent change') END AS updated");
-async function atomic(s:Session,action:string,detail:string,statements:D1PreparedStatement[]){
+export const assertChanged=()=>sql("SELECT CASE WHEN changes()=1 THEN 1 ELSE json('concurrent change') END AS updated");
+export async function atomic(s:Session,action:string,detail:string,statements:D1PreparedStatement[],conflict='Record changed while saving. Refresh and retry.'){
   try{await write(s,action,detail,statements);}
   catch(e){
-    if(String(e).includes('malformed JSON'))throw new APIError(409,'Record changed while saving. Refresh and retry.');
+    if(String(e).includes('malformed JSON'))throw new APIError(409,conflict);
     throw e;
   }
 }
 export async function createCase(s:Session,b:Row){
   const title=redactString(requireValue(b.title)),caseId=id(),stamp=now();
   const severity=['critical','high','medium','low'].includes(b.severity)?b.severity:'medium';
-  const a=b.alert_id?await alertById(s.owner,requireValue(b.alert_id)):null;
-  if(a?.case_id)throw new APIError(409,'This alert already belongs to a case.');
-  const sample=a?Number(a.sample):Number(b.sample===true||b.sample===1);
+  // An incident story links several alerts at once, all or none.
+  const wanted=b.alert_ids===undefined?(b.alert_id?[b.alert_id]:[]):b.alert_ids;
+  if(!Array.isArray(wanted)||wanted.length>MAX_ALERTS||(b.alert_ids!==undefined&&!wanted.length))throw new APIError(400,'Link between 1 and '+MAX_ALERTS+' alerts.');
+  const linked:Row[]=[];
+  for(const key of new Set(wanted.map(k=>requireValue(k))))linked.push(await alertById(s.owner,key));
+  if(linked.some(a=>a.case_id))throw new APIError(409,linked.length>1?'One of these alerts already belongs to a case. Refresh and retry.':'This alert already belongs to a case.');
+  if(new Set(linked.map(a=>a.sample)).size>1)throw new APIError(409,'Keep sample and live investigations separate.');
+  const sample=linked.length?Number(linked[0].sample):Number(b.sample===true||b.sample===1);
   const insert=sql('INSERT INTO cases (id,owner,title,status,severity,description,notes,created_at,updated_at,sample) VALUES (?,?,?,?,?,?,?,?,?,?)',
     caseId,s.owner,title,'open',severity,redactString(String(b.description||'').slice(0,8000)),'[]',stamp,stamp,sample);
-  await atomic(s,'case.created',caseId,[insert,...(a?[link(s.owner,caseId,a.id),assertChanged()]:[])]);
+  await atomic(s,'case.created',caseId,[insert,...linked.flatMap(a=>[link(s.owner,caseId,a.id),assertChanged()])]);
   return json({id:caseId},201);
 }
 

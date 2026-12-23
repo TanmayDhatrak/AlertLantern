@@ -2,18 +2,24 @@
 import {useState,useEffect,useCallback,useRef} from 'react';
 import {FeedSchedule, IndicatorWatchlist} from './indicators';
 import {jumpTo,pushEntry} from './drawer-history';
-import {ShieldCheck,LayoutDashboard,Activity,TriangleAlert,FolderOpen,Network,Globe,FileText,Settings,ChevronRight,Plus,ArrowUpRight,Download,X,RefreshCw,Search,Server,Copy,KeyRound,BookOpen,LogOut,Menu,Database,Shield,FlaskConical,Info,Link2} from 'lucide-react';
+import {ShieldCheck,LayoutDashboard,Activity,TriangleAlert,FolderOpen,Network,Globe,FileText,Settings,ChevronRight,Plus,ArrowUpRight,Download,X,RefreshCw,Search,Server,Copy,KeyRound,BookOpen,LogOut,Menu,Database,Shield,FlaskConical,Info,Link2,GraduationCap,Waypoints,Gauge,ListFilter} from 'lucide-react';
 import {Badge,Empty,AlertTable,MiniSpark,Modal,ImportForm,Coverage,Documentation,download,date,type Row} from './widgets';
 import {FlowReport} from './flow-report';
 import {ActivityChart,SeverityChart,ScopeBar,QueueFilters,Pagination} from './analytics';
 import {api,request,parameters,emptyQueue,useLiveUpdates,type Scope,type QueueState,type Detail,type Kind,type Filters,type Role} from './workspace';
 import {EvidenceDrawer} from './evidence-drawer';
+import {Practice} from './practice';
+import {WhatRan} from './what-ran';
+import {RuleWorkshop} from './rules';
+import {Stories} from './stories';
+import {Entities} from './entities';
+import {draftFrom,type Draft} from '../lib/custom-rules';
 import {IntelligenceImport, Operations} from './operations';
 import './dashboard.css';
 
-type Page='Overview'|'Event explorer'|'Alert queue'|'Investigations'|'ATT&CK coverage'|'Threat intelligence'|'Reports & evaluation'|'Settings'|'Documentation';
-const navigation=[{title:'WORKSPACE',items:[{name:'Overview',icon:LayoutDashboard},{name:'Event explorer',icon:Activity},{name:'Alert queue',icon:TriangleAlert},{name:'Investigations',icon:FolderOpen}]},{title:'INTELLIGENCE',items:[{name:'ATT&CK coverage',icon:Network},{name:'Threat intelligence',icon:Globe},{name:'Reports & evaluation',icon:FileText}]}];
- const descriptions:Record<Page,string>={'Overview':'Your security posture, in focus.','Event explorer':'Search, inspect, and understand your telemetry.','Alert queue':'Prioritize the signals that need your attention.','Investigations':'Turn evidence into a clear course of action.','ATT&CK coverage':'Know what you can see. Find what you cannot.','Threat intelligence':'Bring trusted context to your detections.','Reports & evaluation':'Measure what works. Document what matters.','Settings':'Manage your workspace and data connections.','Documentation':'A practical guide to your security workspace.'};
+type Page='Overview'|'Event explorer'|'Alert queue'|'Incident stories'|'Investigations'|'People & computers'|'Rule workshop'|'ATT&CK coverage'|'Threat intelligence'|'Reports & evaluation'|'Practice cases'|'Settings'|'Documentation';
+const navigation=[{title:'WORKSPACE',items:[{name:'Overview',icon:LayoutDashboard},{name:'Event explorer',icon:Activity},{name:'Alert queue',icon:TriangleAlert},{name:'Incident stories',icon:Waypoints},{name:'Investigations',icon:FolderOpen},{name:'People & computers',icon:Gauge}]},{title:'INTELLIGENCE',items:[{name:'Rule workshop',icon:ListFilter},{name:'ATT&CK coverage',icon:Network},{name:'Threat intelligence',icon:Globe},{name:'Reports & evaluation',icon:FileText}]},{title:'LEARN',items:[{name:'Practice cases',icon:GraduationCap}]}];
+ const descriptions:Record<Page,string>={'Overview':'Your security posture, in focus.','Event explorer':'Ask a question in plain words and see exactly what ran.','Alert queue':'Prioritize the signals that need your attention.','Investigations':'Turn evidence into a clear course of action.','Incident stories':'Read how an incident began, what followed and what it touched.','People & computers':'See who and what collects the most warnings.','Rule workshop':'Write a rule, test it on past events, then turn it on.','ATT&CK coverage':'Know what you can see. Find what you cannot.','Threat intelligence':'Bring trusted context to your detections.','Reports & evaluation':'Measure what works. Document what matters.','Practice cases':'Respond to a live attack, or investigate a made-up incident at your own pace.','Settings':'Manage your workspace and data connections.','Documentation':'A practical guide to your security workspace.'};
 
 export default function Console({user}:{user:{name:string;email:string}}){
  const [page,setPage]=useState<Page>('Overview'),[scope,setScope]=useState<Scope>('all');
@@ -24,8 +30,10 @@ export default function Console({user}:{user:{name:string;email:string}}){
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[toast,setToast]=useState(''),[newToken,setNewToken]=useState('');
  const [drawer,setDrawer]=useState<Detail[]>([]),[modal,setModal]=useState<string|null>(null),[sidebar,setSidebar]=useState(false);
+ // Opening a page again starts it fresh, optionally with a prepared rule or story.
+ const [visit,setVisit]=useState(0),[draft,setDraft]=useState<Draft|null>(null),[story,setStory]=useState<Row|null>(null);
  const contentRef=useRef<HTMLElement>(null), pending=useRef<AbortController|null>(null);
- const scoped=['Overview','Alert queue','Investigations','Event explorer','ATT&CK coverage','Reports & evaluation'].includes(page);
+ const scoped=['Overview','Alert queue','Incident stories','Investigations','People & computers','Rule workshop','Event explorer','ATT&CK coverage','Reports & evaluation'].includes(page);
  const role:Role=settings?.user?.role??'viewer', isOwner=role==='owner', canEdit=role==='analyst'||isOwner;
  const overview=overviewData?.scope===scope?overviewData.data:null;
  const scopeQuery=parameters({scope});
@@ -33,6 +41,9 @@ export default function Console({user}:{user:{name:string;email:string}}){
    :page==='Alert queue'?'alerts?'+parameters({...queue,scope,limit:25})
    :page==='Investigations'?'cases?'+parameters({...queue,scope,limit:12})
    :page==='ATT&CK coverage'?'coverage?'+scopeQuery
+   :page==='Incident stories'?'incidents?'+scopeQuery
+   :page==='People & computers'?'entities?'+scopeQuery
+   :page==='Rule workshop'?'rules'
    :page==='Settings'?'audit':page==='Reports & evaluation'?'benchmarks':page==='Threat intelligence'?'intelligence':'';
  const data=result?.path===path?result.data:null;
  const total=Number(data?.total??0), events:Row[]=data?.events??[], alerts:Row[]=data?.alerts??[], cases:Row[]=data?.cases??[];
@@ -73,10 +84,12 @@ export default function Console({user}:{user:{name:string;email:string}}){
  },[sidebar]);
  function go(name:string){
    setPage(name as Page);setDrawer([]);setSidebar(false);setError('');
+   setVisit(n=>n+1);setDraft(null);setStory(null);
    setQueue(emptyQueue);setEventPage(1);setFilters({});setQuery('');setSearch('');
    contentRef.current?.scrollTo(0,0);
  }
  function select(kind:Kind,data:Row){setDrawer([{kind,data}]);}
+ const open=(kind:Kind,id:string)=>void act(async()=>select(kind,await api(kind+'s/'+id)));
  function explore(next:Filters,target?:Scope){go('Event explorer');setFilters(next);if(target)setScope(target);}
  function openAlerts(next:Partial<QueueState>){go('Alert queue');setQueue({...emptyQueue,...next});}
  function switchScope(next:Scope){setScope(next);setEventPage(1);setQueue(current=>({...current,page:1}));}
@@ -111,12 +124,15 @@ export default function Console({user}:{user:{name:string;email:string}}){
 
 {page==='Event explorer'&&<>
  <form className="search-bar" onSubmit={e=>{e.preventDefault();setQuery(search.trim());setEventPage(1);}}>
-   <Search size={18}/><input aria-label="Search events" placeholder="Try high Windows events or an IP address" maxLength={300} value={search} onChange={e=>setSearch(e.target.value)}/>
+   <Search size={18}/><input aria-label="Search events" placeholder="Ask in plain words, such as: failed logins on WIN-HR-05 in the last 2 days" maxLength={300} value={search} onChange={e=>setSearch(e.target.value)}/>
    <button className="button primary">Search events</button>
  </form>
  <div className="filter-chips"><span>Quick filters</span>
    {['high windows events','linux','authentication','last hour'].map(q=><button key={q} aria-pressed={query===q} onClick={()=>{setSearch(q);setQuery(q);setEventPage(1);}}>{q}</button>)}
    {(search||query||Object.keys(filters).length>0)&&<button onClick={()=>explore({})}>Reset <X size={12}/></button>}
+ </div>
+ <div className="filter-chips"><span>Questions</span>
+   {['failed logins followed by a success on the same computer','at least 3 failed logins from the same address','commands started by Word','failed Microsoft 365 sign-ins'].map(q=><button key={q} aria-pressed={query===q} onClick={()=>{setSearch(q);setQuery(q);setEventPage(1);}}>{q}</button>)}
  </div>
  <div className="event-filters">
   <label>Source<select value={filters.source||''} onChange={e=>{setFilters({...filters,source:e.target.value});setEventPage(1);}}>
@@ -133,6 +149,7 @@ export default function Console({user}:{user:{name:string;email:string}}){
       {key==='from'?date(value)+' – '+date(filters.to):key+' · '+value}<X size={12}/></button>)}
   </div>
  </div>
+ {data?.ran&&<WhatRan ran={data.ran}/>}
  {data&&<section className="panel"><div className="panel-header"><div>
    <h2>Security events <span className="count-tag">{total}</span></h2>
    <p>Normalized and redacted · {scopeLabel}</p></div>
@@ -168,11 +185,16 @@ export default function Console({user}:{user:{name:string;email:string}}){
  {data&&<Pagination page={queue.page} limit={data.limit} total={total} change={page=>setQueue({...queue,page})}/>}
 </>}
 
+{page==='Incident stories'&&data&&<Stories key={visit} {...panelActions} data={data} open={open} start={story} clear={()=>setStory(null)}/>}
+{page==='People & computers'&&data&&<Entities data={data} busy={busy} open={open} explore={explore}/>}
+{page==='Rule workshop'&&data&&settings&&<RuleWorkshop key={visit} {...panelActions} data={data} scope={scope} open={open} start={draft} clear={()=>setDraft(null)}/>}
+
 {page==='ATT&CK coverage'&&data&&<Coverage data={data}/>}
 
  {page==='Threat intelligence'&&data&&<><div className="info-banner"><Globe size={22}/><div><strong>Indicator matching</strong><p>Active indicators apply to new live events. Existing events and samples stay unchanged.</p></div></div>{data.feed&&<FeedSchedule feed={data.feed} isOwner={isOwner} busy={busy} change={enabled=>void act(()=>api('intelligence/schedule','POST',{enabled}),enabled?'Daily updates turned on':'Daily updates turned off')}/>}<IndicatorWatchlist indicators={indicators} isOwner={isOwner} busy={busy} add={()=>setModal('indicator')} importList={()=>setModal('feed')} remove={i=>void act(()=>api(`intelligence/${i.id}`,'DELETE'),'Indicator removed')}/></>}
  {page==='Reports & evaluation'&&data&&<><div className="two-columns"><section className="panel report-card"><div className="report-icon"><FileText size={28}/></div><h2>Security operations report</h2><p>Export {scope==='sample'?'sample':scope==='live'?'live':'workspace'} alerts and case summaries as Markdown.</p><button className="button primary" onClick={()=>void act(report)}><Download size={16}/>Download report</button></section><section className="panel report-card"><div className="report-icon orange"><FlaskConical size={28}/></div><h2>Functional detection check</h2><p>{canEdit?'Run 12 labeled examples to test known detection behavior.':'An analyst can run the functional test. Saved results are shown below.'}</p><button className="button subtle" disabled={busy||!canEdit} onClick={()=>void act(()=>api('benchmarks','POST',{}),'Functional check saved')}><FlaskConical size={16}/>Run functional check</button></section></div><div className="notice"><Info size={18}/><span><strong>Targets are not results.</strong> The 95% precision and recall goals require independent, representative testing.</span></div><section className="panel"><div className="panel-header"><div><h2>Evaluation history</h2><p>Saved engine checks with transparent dataset labels</p></div></div>{benchmarks.length?benchmarks.map(b=><div className="benchmark-row" key={b.id}><div><strong>{b.dataset}</strong><small className="subtext">{date(b.timestamp)} · {b.result.total} cases · {b.result.mitre?.annotated?'MITRE F1 '+(b.result.mitre.f1?.toFixed(3)??'—'):'Functional check'}</small></div><div className="benchmark-metrics">{['tp','fp','fn','f1'].map(k=><span key={k}>{k.toUpperCase()}<b>{k==='f1'?(b.result.f1Defined===false?'—':b.result[k].toFixed(3)):b.result[k]}</b></span>)}<button className="icon-button" aria-label="Download evaluation" onClick={()=>download('alertlantern-evaluation.json',JSON.stringify(b.result,null,2))}><Download size={16}/></button></div></div>):<Empty icon={FlaskConical} title="No evaluation runs yet" description="Run the functional check or evaluate a labeled dataset through the API."/>}</section><FlowReport/><section className="panel target-panel"><h2>Independent benchmark acceptance targets</h2><div className="target-grid">{[['Precision','≥95%'],['Recall','≥95%'],['MITRE F1','≥0.90'],['False positives','≤5 / 10k benign'],['Routine p95','<2 seconds'],['Complex AI p95','<15 seconds']].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong><small>Target · not verified</small></div>)}</div></section></>}
  {page==='Settings'&&settings&&data&&<Operations {...panelActions} settings={settings} log={data} createToken={()=>{setNewToken('');setModal('token');}}/>}
+  {page==='Practice cases'&&<Practice {...panelActions}/>}
   {page==='Documentation'&&<Documentation/>}
   </main></div>{toast&&<div className="toast" role="status"><Info size={18}/><span>{toast}</span><button className="icon-button" aria-label="Dismiss notification" onClick={()=>setToast('')}><X size={15}/></button></div>}
  {selected&&kind&&<EvidenceDrawer key={selected.id} {...panelActions} detail={{kind,data:selected}} modalOpen={!!modal}
@@ -180,6 +202,8 @@ export default function Console({user}:{user:{name:string;email:string}}){
   back={drawer.length>1?()=>setDrawer(s=>s.slice(0,-1)):undefined}
   trail={drawer} jump={i=>setDrawer(s=>jumpTo(s,i))}
   createCase={()=>setModal('case')}
+  makeRule={canEdit?event=>{go('Rule workshop');setDraft(draftFrom(event as Parameters<typeof draftFrom>[0]));}:undefined}
+  openStory={alert=>void act(async()=>{const found=await api('incidents/'+alert.id);go('Incident stories');setStory(found);})}
   show={next=>setDrawer(s=>pushEntry(s,next))}
   update={data=>setDrawer(items=>items.map(item=>item.data.id===data.id?{...item,data}:item))}/>}
  {modal==='feed'&&isOwner&&<IntelligenceImport {...panelActions} close={()=>setModal(null)}/>}

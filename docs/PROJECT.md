@@ -19,8 +19,11 @@ Choose **Review evidence** to see the timeline and ask what is missing. Link rel
 ## What we built
 
 - **Collection.** The Python collector validates reviewed files, prepares stable identifiers and can queue batches locally. After a delivery interruption the queue can replay a batch without dropping the unacknowledged records.
-- **Detection.** The engine normalizes events and combines 19 curated rules, ten-minute correlations, indicator matching and statistical signals. ATT&CK mappings give a common vocabulary for reviewing findings.
+- **Detection.** The engine normalizes events and combines 24 curated rules, rules written in the workspace, ten-minute correlations, indicator matching, process trees and statistical signals. ATT&CK mappings give a common vocabulary for reviewing findings.
 - **Investigation.** Analysts can filter alerts, compare nearby events, review evidence, link cases, add notes and track tasks. The default investigator uses recorded evidence. An optional model can prioritize a predefined review step. No model takes containment actions.
+- **Your own rules.** Write a rule and test it on past events before it goes live.
+- **Incident stories.** Related alerts become one timeline, and different findings about one account or computer add up to a risk score.
+- **Practice.** Three live attacks unfold while a clock runs. Five made-up incidents without a clock score your verdict, the records you picked and your first action, then explain what you missed.
 - **Operations.** The application includes role checks, request limits, audit signatures and recovery tools. Tests cover sample isolation, replay and restoration.
 - **Evaluation.** The current flow model measured 95.48% precision and 72.14% recall on distinct unseen rows in one dataset. Missing more than a quarter of those attacks is a reason to keep it advisory. Independent performance across environments remains unverified.
 

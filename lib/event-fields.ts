@@ -1,4 +1,6 @@
 import type { SecurityEvent } from "./types";
+import { lineageFields } from "./process-tree";
+import { onlineRecord } from "./online-logs";
 
 type Fields = Record<string, unknown>;
 
@@ -50,6 +52,7 @@ const actionAliases: Record<string, string> = {
 
 export function eventFields(clean: Fields, sample: boolean): SecurityEvent {
   const get = (...keys: string[]) => fieldValue(clean, ...keys);
+  const online = onlineRecord(clean);
   const win = (name: string) => get(name, "winlog.event_data." + name, "Event.EventData." + name);
   const code = eventCode(clean);
   const process = get("process", "process.executable", "process.name", "process_name") || win("Image") || win("NewProcessName");
@@ -64,7 +67,7 @@ export function eventFields(clean: Fields, sample: boolean): SecurityEvent {
   const ssh = /(?:^|\s)sshd(?:\[\d+\])?:\s+(Failed|Accepted) (?:password|publickey|keyboard-interactive(?:\/pam)?) for (?:invalid user )?(\S{1,200}) from ([\da-f:.]{3,45})(?=\s|$)/i.exec(message);
   const windows = get("winlog.channel", "EventID", "EventId", "winlog.event_id", "Event.System.EventID", "Computer")
     || ["4624", "4625", "4688", "1102", "7045", "4697", "4720", "4732", "4728", "4756"].includes(code);
-  let source = explicitSource || (cloud ? "cloud" : eve ? "suricata" : zeek ? "zeek" : windows ? "windows" : ssh ? "linux" : "custom");
+  let source = online?.source || explicitSource || (cloud ? "cloud" : eve ? "suricata" : zeek ? "zeek" : windows ? "windows" : ssh ? "linux" : "custom");
   if (["winlogbeat", "sysmon", "windows-security", "microsoft-windows-sysmon"].includes(source)) source = "windows";
   if (["aws", "cloudtrail", "aws.cloudtrail"].includes(source)) source = "cloud";
   const actionField = get("action", "category", "event.category").toLowerCase();
@@ -72,8 +75,9 @@ export function eventFields(clean: Fields, sample: boolean): SecurityEvent {
   const inferredAction = auth ? "authentication" :
     eve || zeek || source === "unsw-nb15" ? "network" : cloud ? "cloud" :
     process || command || code === "1" || code === "4688" ? "process" : "log";
-  const action = Object.hasOwn(actionAliases, actionField) ? actionAliases[actionField] : actionField || inferredAction;
-  let outcome = get("outcome", "event.outcome", "responseElements.ConsoleLogin", "status");
+  // These records often use "action" or "category" for something else, such as what the mail gateway did.
+  const action = online?.action || (Object.hasOwn(actionAliases, actionField) ? actionAliases[actionField] : actionField || inferredAction);
+  let outcome = online?.outcome || get("outcome", "event.outcome", "responseElements.ConsoleLogin", "status");
   // Native errors and Windows event IDs are more specific than a generic status field.
   if (cloud && get("errorCode")) outcome = "failure";
   if (source === "windows" && (code === "4624" || code === "4625")) outcome = code === "4624" ? "success" : "failure";
@@ -83,17 +87,18 @@ export function eventFields(clean: Fields, sample: boolean): SecurityEvent {
   if (/^(?:succeeded|successful|success|accepted)$/i.test(outcome)) outcome = "success";
 
   if (code === "1102") message = "event id 1102 " + message;
+  if (online?.message && !message) message = online.message;
   if (!message && cloud) message = [get("eventSource"), cloud, get("errorCode")].filter(Boolean).join(" ");
   if (!message && source === "unsw-nb15" && get("dur") && get("spkts") && get("dpkts")) message = "Network flow";
   if (!message && (eve || zeek)) message = [eve || zeek, get("query", "dns.rrname", "http.hostname", "service"), get("conn_state")].filter(Boolean).join(" ");
   if (!message && !command && !code && !process) throw new Error("Each event needs a message, recognized source record, command, process, or event_id.");
 
-  const host = get("host", "host.name", "hostname", "Computer", "winlog.computer_name", "Event.System.Computer", "observer.name", "recipientAccountId");
+  const host = get("host", "host.name", "hostname", "Computer", "winlog.computer_name", "Event.System.Computer", "observer.name", "recipientAccountId") || online?.host || "";
   // The account requesting a Windows logon is not necessarily the account being authenticated.
   // Do not pool missing targets under a common service account such as SYSTEM.
-  const user = get("user", "user.name", "username") || win("TargetUserName") ||
+  const user = get("user", "user.name", "username") || online?.user || win("TargetUserName") ||
     (auth ? "" : win("SubjectUserName")) || win("User") || get("userIdentity.userName", "userIdentity.arn") || ssh?.[2];
-  const src = get("src_ip", "source_ip", "source.ip", "id.orig_h", "sourceIPAddress") || win("IpAddress") || win("SourceIp") || ssh?.[3];
+  const src = get("src_ip", "source_ip", "source.ip", "id.orig_h", "sourceIPAddress") || online?.src || win("IpAddress") || win("SourceIp") || ssh?.[3];
   const dst = get("dst_ip", "dest_ip", "destination_ip", "destination.ip", "id.resp_h") || win("DestinationIp");
   return {
     timestamp: readTime(get("timestamp", "@timestamp", "TimeCreated", "TimeCreated.SystemTime", "Event.System.TimeCreated.SystemTime", "eventTime", "ts")),
@@ -101,6 +106,7 @@ export function eventFields(clean: Fields, sample: boolean): SecurityEvent {
     action: action.slice(0, 80), outcome: outcome.toLowerCase().slice(0, 80),
     src_ip: (src || "").slice(0, 100), dst_ip: dst.slice(0, 100),
     process: process.slice(0, 2000), command, message: (message || action + ": " + (command || process || code)).slice(0, 12000),
+    ...lineageFields(clean, action, code), country: online?.country ?? "", domain: (online?.domain ?? "").slice(0, 253),
     raw: clean, sample, idempotency: get("idempotency_key").slice(0, 200) || undefined,
   };
 }
